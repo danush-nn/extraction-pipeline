@@ -42,10 +42,11 @@ open runs/FILE-NAME/pages/0001.md
 
 | File | Expected |
 |---|---|
-| `summary.json` | `pages_by_status.failed` = 0, `stages.coverage` = `"run"`, `cost_usd_estimate` about $0.01 × pages |
+| `summary.json` | `pages_by_status.failed` = 0, `stages.coverage` = `"run"`, `coverage.still_missing` = 0 or each one in `flagged.jsonl`, `cost_usd_estimate` about $0.01 × pages |
 | `flagged.jsonl` | Values not accepted, and findings. Check each one on the scan. |
 | `values.jsonl` | Every number, date and amount: Qwen value, Clairic value, `status` |
 | `pages/NNNN.md` | Full text of PDF page NNNN |
+| `pages/NNNN.ocr.json` | What PaddleOCR read on the page (each line: text, confidence, box) and the comparison: `words_checked`, `missing_before_reread`, `recovered`, `still_missing` |
 
 `status` in `values.jsonl` and `flagged.jsonl`:
 

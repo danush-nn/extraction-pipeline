@@ -49,9 +49,10 @@ A **question** (`models.Question`) carries the instructions for Clairic and the 
 | `pages/NNNN.json` | Page status, printed page label, notes, blocks |
 | `pages/NNNN.md` | The same page as readable Markdown |
 | `pages/NNNN.values.json` | The page's values, findings and usage (also used to resume a run) |
+| `pages/NNNN.ocr.json` | PaddleOCR's lines (text, confidence, box), page angle, and the comparison with the page text: words checked, missing before the re-read, recovered, still missing |
 | `values.jsonl` | Every value: page, location, page reader value, value reader answer, status, checks |
 | `flagged.jsonl` | Every value that is not accepted, and every finding (failed check, text not in the output, pages not in the PDF) |
-| `summary.json` | Counts by status, findings by kind, which stages ran, token use, cost estimate, failed pages |
+| `summary.json` | Counts by status, findings by kind, which stages ran, PaddleOCR totals (`coverage`), token use, cost estimate, failed pages |
 
 Value status: `accepted`, `different`, `no_answer`, `illegible` (the page reader wrote `[illegible]`), `check_failed`.
 

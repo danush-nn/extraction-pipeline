@@ -283,6 +283,30 @@ class PipelineFailures(unittest.TestCase):
             blocks = pipeline._split(ctx, 1, 300, (0, 0, 100, 400), "", 1, r)
         self.assertEqual([b["part"] for b in blocks], ["1.1", "1.2", "2.1", "2.2"])     # halves, then quarters
 
+    def test_ocr_output_and_comparison_are_kept(self):
+        from unittest import mock
+        from extraction_pipeline import pipeline
+        from extraction_pipeline.models import PageResult
+        from extraction_pipeline.output import coverage_totals
+
+        class Ocr:
+            def lines(self, png, size):
+                return [OcrLine("Estimated cost of work", 0.98, (0, 0, 100, 20)), OcrLine("562", 0.97, (0, 30, 40, 50))], None
+        ctx = pipeline.Context("doc.pdf", "out", "work", S, None, Ocr())
+        r = PageResult(1, "read", blocks=[{"type": "text", "text": "Estimated cost of work 395"}])
+        reread = ([{"type": "text", "text": "562"}], mock.Mock(usage={}, seconds=0, finish_reason="stop"))
+        with mock.patch.object(pipeline.render, "page_size_px", return_value=(1000, 1000)), \
+                mock.patch.object(pipeline.render, "render_png", return_value="crop.png"), \
+                mock.patch.object(pipeline.page_reader, "read", return_value=reread):
+            pipeline._coverage(ctx, 1, 300, "page.png", r)
+        c = r.coverage
+        self.assertEqual((c["words_checked"], c["missing_before_reread"], c["recovered"], c["still_missing"]),
+                         (4, ["562"], ["562"], []))      # "of" is under ocr_min_word_length
+        self.assertEqual(len(c["lines"]), 2)
+        self.assertEqual(coverage_totals([r])["found_in_page_text"], 3)
+        self.assertEqual(r.blocks[-1]["type"], "recovered")
+
+
     def test_value_reader_failure_keeps_the_page_text(self):
         import tempfile
         from unittest import mock
@@ -316,11 +340,13 @@ class Cli(unittest.TestCase):
         summary = {"pages": 3, "pages_by_status": {"read": 2, "blank": 0, "failed": 1}, "values": 10,
                    "values_by_status": {"accepted": 8, "different": 2}, "values_accepted": 8, "values_flagged": 2,
                    "findings": 1, "findings_by_kind": {"text_not_in_output": 1}, "cost_usd_estimate": 0.03,
-                   "stages": {"coverage": "run"}}
+                   "stages": {"coverage": "run"}, "coverage": {"pages_checked": 2, "pages_ocr_failed": 0,
+                   "words_checked": 120, "found_in_page_text": 118, "recovered": 1, "still_missing": 1}}
         text = report(summary, "runs/x")
         self.assertIn("2 read, 0 blank, 1 failed", text)
         self.assertIn("8 accepted, 2 flagged (different 2)", text)
         self.assertIn("run the same command again", text)
+        self.assertIn("120 words checked on 2 pages: 118 in the page text, 1 recovered, 1 still missing", text)
 
     def test_pages(self):
         self.assertEqual(parse_pages("1-3,7,2"), [1, 2, 3, 7])

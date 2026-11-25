@@ -96,6 +96,12 @@ def missing_words(lines: list[OcrLine], page_text: str, s: Settings) -> list[tup
     return out
 
 
+def checked_words(lines: list[OcrLine], s: Settings) -> int:
+    """How many OCR words the comparison looks at: confident lines, words of at least ocr_min_word_length."""
+    return sum(len([w for w in words(l.text) if len(w) >= s.ocr_min_word_length])
+               for l in lines if l.score >= s.ocr_min_confidence)
+
+
 def regions(missing: list[tuple[str, OcrLine]], margin: int, size: tuple[int, int]) -> list[tuple[tuple[int, int, int, int], list[str]]]:
     """One crop (x, y, w, h) for each OCR line with missing words, merged when lines overlap."""
     W, H = size

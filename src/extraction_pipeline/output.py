@@ -70,9 +70,21 @@ def write_run(out_dir: str, results: list[PageResult], run_findings: list, setti
         "models": {"page_reader": settings.page_reader_model, "value_reader": settings.value_reader_model},
         "failed_pages": [{"page": r.page, "notes": r.notes} for r in results if r.status == "failed"],
         "stopped_on_quota": stopped_on_quota,
+        "coverage": coverage_totals(results),
     }
     json.dump(summary, open(os.path.join(out_dir, "summary.json"), "w"), ensure_ascii=False, indent=1)
     return summary
+
+
+def coverage_totals(results: list[PageResult]) -> dict:
+    """Totals of the PaddleOCR check over all pages (details in pages/NNNN.ocr.json)."""
+    c = [r.coverage for r in results if r.coverage]
+    checked = sum(x.get("words_checked", 0) for x in c)
+    before = sum(len(x.get("missing_before_reread", [])) for x in c)
+    return {"pages_checked": sum(1 for x in c if "error" not in x), "pages_ocr_failed": sum(1 for x in c if "error" in x),
+            "words_checked": checked, "found_in_page_text": checked - before,
+            "recovered": sum(len(x.get("recovered", [])) for x in c),
+            "still_missing": sum(len(x.get("still_missing", [])) for x in c)}
 
 
 def _count(items) -> dict:

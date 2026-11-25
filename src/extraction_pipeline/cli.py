@@ -48,8 +48,14 @@ def report(summary: dict, out: str, score_total: dict | None = None) -> str:
                                               if summary["findings"] else ""),
         f"Cost      ${summary['cost_usd_estimate']:.2f}",
     ]
+    cov = summary.get("coverage") or {}
     if summary["stages"].get("coverage") != "run":
         lines.append(f"Warning   coverage check {summary['stages']['coverage']}")
+    elif cov:
+        lines.append(f"OCR check {cov['words_checked']:,} words checked on {cov['pages_checked']} pages: "
+                     f"{cov['found_in_page_text']:,} in the page text, {cov['recovered']} recovered, "
+                     f"{cov['still_missing']} still missing (flagged)"
+                     + (f"; OCR failed on {cov['pages_ocr_failed']} page(s)" if cov["pages_ocr_failed"] else ""))
     if score_total:
         lines += [f"Accuracy  accepted values not on the verified pages: {score_total['accepted_not_in_truth']} "
                   f"of {score_total['values_accepted']} (check each on the scan)",
@@ -58,6 +64,7 @@ def report(summary: dict, out: str, score_total: dict | None = None) -> str:
     lines += [f"Output    {out}",
               "          flagged.jsonl   what a person must check",
               "          pages/NNNN.md   the text of each page",
+              "          pages/NNNN.ocr.json  what PaddleOCR read, and what it found missing",
               "          summary.json    all counts" + ("; score.json  accuracy details" if score_total else "")]
     if p["failed"]:
         lines.append("Not done  some pages failed: run the same command again to read them")

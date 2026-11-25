@@ -107,10 +107,16 @@ def _coverage(ctx: Context, page: int, dpi: int, png: str, r: PageResult) -> Non
             lines, angle = ctx.ocr.lines(png, size)
     except Exception as e:  # PaddleOCR raises many types; the page text is kept and the gap is reported
         r.findings.append(Finding(page, "coverage_check_failed", f"{type(e).__name__}: {str(e)[:200]}"))
+        r.coverage = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
         return
     if angle:
         r.notes.append(f"page turned {angle} degrees (found by PaddleOCR)")
     miss = coverage.missing_words(lines, pagecheck.text_of(r.blocks), s)
+    r.coverage = {"angle": angle, "detection_model": s.ocr_detection_model, "recognition_model": s.ocr_recognition_model,
+                  "dpi": dpi, "min_confidence": s.ocr_min_confidence,
+                  "words_checked": coverage.checked_words(lines, s), "missing_before_reread": [w for w, _ in miss],
+                  "recovered": [], "still_missing": [],
+                  "lines": [{"text": l.text, "score": round(l.score, 3), "box": list(l.box)} for l in lines]}
     if not miss:
         return
     for k, (crop, ws) in enumerate(coverage.regions(miss, s.ocr_box_margin_px, size)):
@@ -122,6 +128,8 @@ def _coverage(ctx: Context, page: int, dpi: int, png: str, r: PageResult) -> Non
         if b and found & set(ws):
             r.blocks.append({"type": "recovered", "text": text, "box": list(crop)})
         still = [w for w in ws if w not in found]
+        r.coverage["recovered"] += [w for w in ws if w in found]
+        r.coverage["still_missing"] += still
         if still:
             r.findings.append(Finding(page, "text_not_in_output",
                                       f"OCR word(s) not in the page text after a second read: {', '.join(still[:10])}",
@@ -216,6 +224,9 @@ def process_page(ctx: Context, page: int) -> PageResult:
 
 def save_page(out_dir: str, r: PageResult) -> None:
     output.write_page(out_dir, r)
+    if r.coverage:
+        json.dump(dict(page=r.page, **r.coverage), open(os.path.join(out_dir, "pages", f"{r.page:04d}.ocr.json"), "w"),
+                  ensure_ascii=False, indent=1)
     json.dump({"values": [v.to_dict() for v in r.values], "findings": [f.to_dict() for f in r.findings],
                "usage": asdict(r.usage)},
               open(os.path.join(out_dir, "pages", f"{r.page:04d}.values.json"), "w"), ensure_ascii=False, indent=1)
@@ -229,9 +240,11 @@ def load_page(out_dir: str, page: int) -> PageResult | None:
     d, v = json.load(open(p)), json.load(open(pv))
     if d.get("status") == "failed":
         return None
+    po = os.path.join(out_dir, "pages", f"{page:04d}.ocr.json")
+    ocr = {k: x for k, x in json.load(open(po)).items() if k != "page"} if os.path.exists(po) else {}
     return PageResult(page=page, status=d["status"], blocks=d.get("blocks") or [], label=d.get("label"), notes=d.get("notes") or [],
                       values=[ValueResult(**x) for x in v["values"]], findings=[Finding(**x) for x in v["findings"]],
-                      usage=Usage(**v["usage"]))
+                      usage=Usage(**v["usage"]), coverage=ocr)
 
 
 class RunLocked(RuntimeError):

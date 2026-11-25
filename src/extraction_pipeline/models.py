@@ -81,3 +81,4 @@ class PageResult:
     usage: Usage = field(default_factory=Usage)
     notes: list[str] = field(default_factory=list)
     label: int | None = None            # printed page number, if found
+    coverage: dict = field(default_factory=dict)   # PaddleOCR lines and the comparison with the page text
