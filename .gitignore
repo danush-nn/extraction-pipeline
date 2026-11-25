@@ -1,0 +1,22 @@
+# secrets
+.env
+*.token
+*.account
+secrets/
+
+# documents and results: never commit client documents or their extracted text
+*.pdf
+runs/
+out/
+data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+build/
+dist/
+
+# OS
+.DS_Store

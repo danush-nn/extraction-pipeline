@@ -1,0 +1,69 @@
+# Architecture
+
+![Pipeline flow](figures/pipeline-flow.svg)
+
+## Modules
+
+All code is in `src/extraction_pipeline/`. Each stage is one module, and the stages pass plain data (see `models.py`).
+
+| Module | Stage | What it does |
+|---|---|---|
+| `config.py` | – | Every setting (models, dpi, limits, thresholds, page-label pattern), listed prices, credentials from the environment |
+| `cloudflare.py` | – | Workers AI client: OpenAI-compatible chat for the page reader, model run for Clairic. Retries on server errors; stops at once on a quota error. |
+| `render.py` | 1 | Page count, page size, 300 dpi grayscale PNG (pdftoppm), crops, ink share for blank pages |
+| `readers/page_reader.py` | 2 | Qwen prompt, reply parsing (a reply that only lacks its closing brackets is closed), cut-off detection |
+| `coverage.py` | 3 | PaddleOCR PP-OCRv5 lines with boxes, OCR words not in the page text, crop regions to read again |
+| `questions.py` | 4 | One question for each number, date and amount, without the value: table row and column header, or the sentence with the value replaced by `___`, or for a lone number the text before it |
+| `readers/value_reader.py` | 5 | Groups questions into Clairic object fields and reads the answers |
+| `tokens.py` | 6 | Critical tokens (from the Ferrock extraction test kit) |
+| `compare.py` | 6 | accepted / different / no_answer |
+| `checks.py` | 9 | Amount in figures = amount in words (Indian numbering), PAN and TAN format, calendar dates |
+| `pagecheck.py` | page check | Printed page labels and gaps between them |
+| `pipeline.py` | all | Runs the stages for each page in parallel, records failures, resumes a run |
+| `output.py` | 10 | Page JSON and Markdown, `values.jsonl`, `flagged.jsonl`, `summary.json`, cost estimate |
+| `score.py` | – | Scores a run against verified page transcriptions |
+| `cli.py` | – | `extraction-pipeline run` and `extraction-pipeline score` |
+
+Not built yet: step 7 (zoom on a difference), step 8 (third vote), and the totals and repeated-value checks of step 9. Until they exist, a difference is flagged.
+
+## Data between the stages
+
+A page is a list of **blocks**, as the page reader writes them:
+
+```json
+{"type": "heading", "text": "SCHEDULE 'F' - REFERENCE TO GENERAL CONDITIONS OF CONTRACT"}
+{"type": "text", "text": "..."}
+{"type": "table", "rows": [["S. No", "Item", "Quantity"], ["1", "Unit A", "61200"]]}
+{"type": "mark", "text": "Page No: 1025"}
+{"type": "recovered", "text": "...", "box": [x, y, w, h]}
+```
+
+`recovered` blocks are added by the coverage check. `part: "top" | "bottom"` is added when a cut-off page was read in two halves.
+
+A **question** (`models.Question`) carries the instructions for Clairic and the page reader's value, which is never sent. Questions are grouped into Clairic **object fields** of up to 20 properties, because Clairic bills about one image pass for each top-level field. Clairic rejects lists of plain text, so only objects are used.
+
+## Output files
+
+| File | Content |
+|---|---|
+| `pages/NNNN.json` | Page status, printed page label, notes, blocks |
+| `pages/NNNN.md` | The same page as readable Markdown |
+| `pages/NNNN.values.json` | The page's values, findings and usage (also used to resume a run) |
+| `values.jsonl` | Every value: page, location, page reader value, value reader answer, status, checks |
+| `flagged.jsonl` | Every value that is not accepted, and every finding (failed check, text not in the output, pages not in the PDF) |
+| `summary.json` | Counts by status, findings by kind, which stages ran, token use, cost estimate, failed pages |
+
+Value status: `accepted`, `different`, `no_answer`, `illegible` (the page reader wrote `[illegible]`), `check_failed`.
+
+## Failure handling
+
+| Failure | What happens |
+|---|---|
+| Cloudflare daily limit (free plan) | The run stops reading. Pages not read are marked `failed` with the reason. `--resume` reads them later. |
+| Server error or timeout | Three attempts with a growing wait, then the page is `failed` with the error. |
+| Reply cut off, or not valid JSON | The page is read again in two overlapping halves. If a half fails too, the page is `failed`. |
+| PaddleOCR not installed | The coverage check does not run, and `summary.json` says so under `stages`. |
+| A check fails | The finding goes to `flagged.jsonl`. Values involved become `check_failed`. Nothing is changed. |
+| Blank page | Logged as `blank` and not read. |
+
+The command exits with code 1 if any page failed.

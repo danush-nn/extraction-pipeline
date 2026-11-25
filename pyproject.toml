@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "extraction-pipeline"
+version = "0.1.0"
+description = "Accurate extraction from scanned documents: Qwen writes out each page, PaddleOCR checks for lost text, Clairic re-reads every value, code compares and checks."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []          # the core uses only the standard library and Poppler (pdftoppm, pdfinfo)
+
+[project.optional-dependencies]
+ocr = ["paddlepaddle==3.3.1", "paddleocr==3.7.0"]
+
+[project.scripts]
+extraction-pipeline = "extraction_pipeline.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
