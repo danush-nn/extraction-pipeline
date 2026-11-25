@@ -24,12 +24,15 @@ class Settings:
     max_questions_per_field: int = 20
     max_fields_per_request: int = 12
 
-    # Coverage check (PaddleOCR PP-OCRv5)
-    ocr_detection_model: str = "PP-OCRv5_server_det"
-    ocr_recognition_model: str = "PP-OCRv5_server_rec"
-    ocr_det_max_side: int = 1920            # full-size detection of a 300 dpi page needed about 11 GB on CPU
-    ocr_min_confidence: float = 0.85
+    # Coverage check (PaddleOCR PP-OCRv5). Measured on a MacBook (M3 Pro, 18 GB): the mobile models peak at
+    # 2.2 GB and take 10 to 14 s a page; the server models peaked at 10.3 GB and took about 100 s a page.
+    ocr_detection_model: str = "PP-OCRv5_mobile_det"
+    ocr_recognition_model: str = "PP-OCRv5_mobile_rec"
+    ocr_page_orientation: bool = True       # finds pages turned 90, 180 or 270 degrees
+    ocr_det_max_side: int = 1920
+    ocr_min_confidence: float = 0.90
     ocr_min_word_length: int = 3
+    ocr_similar_word: float = 0.80          # an OCR word with this similarity to a page-text word counts as present
     ocr_box_margin_px: int = 24
 
     # Page check: printed page labels such as "Page No: 1025"

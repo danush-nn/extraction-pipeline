@@ -141,6 +141,21 @@ class Coverage(unittest.TestCase):
         self.assertEqual(len(regions), 1)
         self.assertEqual(regions[0][0], (0, 20, 110, 40))
 
+    def test_misspelt_ocr_word_is_not_missing_but_a_number_must_match(self):
+        lines = [OcrLine("Performance Guarantee faclity", 0.97, (0, 0, 100, 20)), OcrLine("562", 0.97, (0, 30, 40, 50))]
+        miss = coverage.missing_words(lines, "Performance Guarantee facility 395", 3, 0.85, 0.8)
+        self.assertEqual([w for w, _ in miss], ["562"])
+
+    def test_dropped_not_is_found(self):
+        lines = [OcrLine("shall not be accepted", 0.97, (0, 0, 100, 20))]
+        miss = coverage.missing_words(lines, "shall be accepted. See the notice.", 3, 0.85, 0.8)
+        self.assertEqual([w for w, _ in miss], ["not"])
+
+    def test_unrotate(self):
+        # page 2480 x 3507; a box near the top edge of the upright image read at 270 degrees
+        self.assertEqual(coverage.unrotate((3291, 1118, 3355, 1436), 270, (2480, 3507)), (1118, 152, 1436, 216))
+        self.assertEqual(coverage.unrotate((10, 20, 30, 40), None, (100, 200)), (10, 20, 30, 40))
+
 
 class Cli(unittest.TestCase):
     def test_pages(self):

@@ -69,12 +69,15 @@ def _read_page(ctx: Context, page: int, png: str, r: PageResult) -> list | None:
 
 def _coverage(ctx: Context, page: int, png: str, r: PageResult) -> None:
     s = ctx.settings
+    size = render.page_size_px(ctx.pdf, page, s.dpi)
     with ctx.ocr_lock:
-        lines = ctx.ocr.lines(png)
-    miss = coverage.missing_words(lines, pagecheck.text_of(r.blocks), s.ocr_min_word_length, s.ocr_min_confidence)
+        lines, angle = ctx.ocr.lines(png, size)
+    if angle:
+        r.notes.append(f"page turned {angle} degrees (found by PaddleOCR)")
+    miss = coverage.missing_words(lines, pagecheck.text_of(r.blocks), s.ocr_min_word_length, s.ocr_min_confidence,
+                                  s.ocr_similar_word)
     if not miss:
         return
-    size = render.page_size_px(ctx.pdf, page, s.dpi)
     for k, (crop, ws) in enumerate(coverage.regions(miss, s.ocr_box_margin_px, size)):
         crop_png = render.render_png(ctx.pdf, page, s.dpi, os.path.join(ctx.work_dir, f"p{page:05d}_cov{k}"), crop)
         b, rep = page_reader.read(ctx.client, s, crop_png, part=True)
