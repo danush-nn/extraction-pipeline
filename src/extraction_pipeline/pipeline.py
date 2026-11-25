@@ -1,7 +1,7 @@
 """Runs the stages for each page and writes the results.
 
   1 page image      render.py            blank pages logged, not dropped
-  2 page reader     readers/page_reader  Qwen writes out the page; a cut-off reply is read again in two halves
+  2 page reader     readers/page_reader  Qwen writes out the page; a page it cannot read whole is split (halves, quarters)
   3 coverage check  coverage.py          PaddleOCR words that are not in the text: that area is read again, then flagged
   4 questions       questions.py         one question for each number, date and amount, without the value
   5 value reader    readers/value_reader Clairic answers each question from the image
@@ -18,6 +18,7 @@ import os
 import re
 import tempfile
 import threading
+import traceback
 from dataclasses import asdict, dataclass, field
 
 from . import checks, compare, coverage, output, pagecheck, questions, render
@@ -46,44 +47,74 @@ def _usage_from(reply) -> Usage:
                  seconds=reply.seconds)
 
 
-def _read_page(ctx: Context, page: int, png: str, r: PageResult) -> list | None:
+def _read_part(ctx: Context, page: int, dpi: int, crop: tuple[int, int, int, int], name: str, depth: int,
+               r: PageResult) -> list | None:
+    """Read one part of the page; if it cannot be read completely, split it in two and read each (up to
+    page_split_max_depth levels). Blocks carry the name of their part ("1", "1.2", ...)."""
+    s = ctx.settings
+    x, y, w, h = crop
+    png = render.render_png(ctx.pdf, page, dpi, os.path.join(ctx.work_dir, f"p{page:05d}_part{name}"), crop)
+    try:
+        b, rep = page_reader.read(ctx.client, s, png, part=True)
+        r.usage.add(_usage_from(rep))
+        if b is not None and not page_reader.cut_off(rep, s):
+            return [dict(blk, part=name) for blk in b if isinstance(blk, dict)]
+        problem = "reply cut off or not valid JSON"
+    except QuotaExceeded:
+        raise
+    except WorkersAIError as e:
+        problem = str(e)[:120]
+    if depth >= s.page_split_max_depth:
+        r.notes.append(f"part {name} could not be read ({problem})")
+        return None
+    return _split(ctx, page, dpi, crop, name, depth + 1, r)
+
+
+def _split(ctx: Context, page: int, dpi: int, crop: tuple[int, int, int, int], name: str, depth: int,
+           r: PageResult) -> list | None:
+    x, y, w, h = crop
+    mid, ov = h // 2, int(h * ctx.settings.halves_overlap)
+    blocks = []
+    for k, part in enumerate(((x, y, w, mid + ov), (x, y + mid - ov, w, h - (mid - ov))), start=1):
+        b = _read_part(ctx, page, dpi, part, f"{name}.{k}" if name else str(k), depth, r)
+        if b is None:
+            return None
+        blocks += b
+    return blocks
+
+
+def _read_page(ctx: Context, page: int, dpi: int, png: str, r: PageResult) -> list | None:
     s = ctx.settings
     try:
         blocks, reply = page_reader.read(ctx.client, s, png)
         r.usage.add(_usage_from(reply))
         if blocks is not None and not page_reader.cut_off(reply, s):
             return blocks
-        r.notes.append("page reader reply was cut off or not valid JSON; page read again in two halves")
+        r.notes.append("page reader reply was cut off or not valid JSON; page read again in parts")
     except QuotaExceeded:
         raise
     except WorkersAIError as e:
-        r.notes.append(f"page reader failed on the whole page ({str(e)[:120]}); page read again in two halves")
-    W, H = render.page_size_px(ctx.pdf, page, s.dpi)
-    mid, ov = H // 2, int(H * s.halves_overlap)
-    parts = []
-    for name, crop in (("top", (0, 0, W, mid + ov)), ("bottom", (0, mid - ov, W, H - (mid - ov)))):
-        part_png = render.render_png(ctx.pdf, page, s.dpi, os.path.join(ctx.work_dir, f"p{page:05d}_{name}"), crop)
-        b, rep = page_reader.read(ctx.client, s, part_png, part=True)
-        r.usage.add(_usage_from(rep))
-        if b is None or page_reader.cut_off(rep, s):
-            r.notes.append(f"{name} half could not be read completely")
-            return None
-        parts += [dict(x, part=name) for x in b if isinstance(x, dict)]
-    return parts
+        r.notes.append(f"page reader failed on the whole page ({str(e)[:120]}); page read again in parts")
+    W, H = render.page_size_px(ctx.pdf, page, dpi)
+    return _split(ctx, page, dpi, (0, 0, W, H), "", 1, r)
 
 
-def _coverage(ctx: Context, page: int, png: str, r: PageResult) -> None:
+def _coverage(ctx: Context, page: int, dpi: int, png: str, r: PageResult) -> None:
     s = ctx.settings
-    size = render.page_size_px(ctx.pdf, page, s.dpi)
-    with ctx.ocr_lock:
-        lines, angle = ctx.ocr.lines(png, size)
+    size = render.page_size_px(ctx.pdf, page, dpi)
+    try:
+        with ctx.ocr_lock:
+            lines, angle = ctx.ocr.lines(png, size)
+    except Exception as e:  # PaddleOCR raises many types; the page text is kept and the gap is reported
+        r.findings.append(Finding(page, "coverage_check_failed", f"{type(e).__name__}: {str(e)[:200]}"))
+        return
     if angle:
         r.notes.append(f"page turned {angle} degrees (found by PaddleOCR)")
     miss = coverage.missing_words(lines, pagecheck.text_of(r.blocks), s)
     if not miss:
         return
     for k, (crop, ws) in enumerate(coverage.regions(miss, s.ocr_box_margin_px, size)):
-        crop_png = render.render_png(ctx.pdf, page, s.dpi, os.path.join(ctx.work_dir, f"p{page:05d}_cov{k}"), crop)
+        crop_png = render.render_png(ctx.pdf, page, dpi, os.path.join(ctx.work_dir, f"p{page:05d}_cov{k}"), crop)
         b, rep = page_reader.read(ctx.client, s, crop_png, part=True)
         r.usage.add(_usage_from(rep))
         text = pagecheck.text_of(b)
@@ -94,20 +125,41 @@ def _coverage(ctx: Context, page: int, png: str, r: PageResult) -> None:
         if still:
             r.findings.append(Finding(page, "text_not_in_output",
                                       f"OCR word(s) not in the page text after a second read: {', '.join(still[:10])}",
-                                      f"area x={crop[0]} y={crop[1]} w={crop[2]} h={crop[3]} at {s.dpi} dpi"))
+                                      f"area x={crop[0]} y={crop[1]} w={crop[2]} h={crop[3]} at {dpi} dpi"))
 
 
-def _values(ctx: Context, page: int, png: str, r: PageResult) -> None:
+def _value_reader_image(ctx: Context, page: int, page_dpi: int, png: str, r: PageResult) -> str:
+    """The page image within Clairic's limits: longer side at most value_reader_max_side_px, file at most
+    value_reader_max_image_bytes. A smaller copy is rendered only when the page image is over a limit."""
+    s = ctx.settings
+    dpi = render.dpi_for_max_side(render.page_size_px(ctx.pdf, page, page_dpi), page_dpi, s.value_reader_max_side_px)
+    while dpi < page_dpi or os.path.getsize(png) > s.value_reader_max_image_bytes:
+        if dpi == page_dpi:                                # small enough in pixels, too big in bytes
+            dpi = int(dpi * s.value_reader_dpi_step)
+        if dpi < s.value_reader_min_dpi:
+            break
+        png = render.render_png(ctx.pdf, page, dpi, os.path.join(ctx.work_dir, f"p{page:05d}_v{dpi}"))
+        r.notes.append(f"page image sent to the value reader at {dpi} dpi (size limit)")
+        if os.path.getsize(png) <= s.value_reader_max_image_bytes:
+            break
+        dpi = int(dpi * s.value_reader_dpi_step)
+    return png
+
+
+def _values(ctx: Context, page: int, dpi: int, png: str, r: PageResult) -> None:
     groups, illegible = questions.make_questions(r.blocks, ctx.settings)
     for qid, where, span in illegible:
         r.values.append(ValueResult(page, qid, "illegible", where, span, None, "illegible"))
     if not groups:
         return
-    s = ctx.settings
-    if os.path.getsize(png) > s.value_reader_max_image_bytes:
-        png = render.render_png(ctx.pdf, page, s.value_reader_fallback_dpi, os.path.join(ctx.work_dir, f"p{page:05d}_small"))
-        r.notes.append(f"page image over the value reader's size limit; sent at {s.value_reader_fallback_dpi} dpi")
-    answers, conf, tokens, secs = value_reader.answer(ctx.client, ctx.settings, png, groups)
+    png = _value_reader_image(ctx, page, dpi, png, r)
+    try:
+        answers, conf, tokens, secs = value_reader.answer(ctx.client, ctx.settings, png, groups)
+    except QuotaExceeded:
+        raise
+    except WorkersAIError as e:  # the page text is kept; its values are flagged as not checked
+        r.findings.append(Finding(page, "value_check_failed", str(e)[:300]))
+        answers, conf, tokens, secs = {}, {}, 0, 0.0
     r.usage.add(Usage(value_reader_in=tokens, seconds=secs))
     for g in groups:
         for q in g.questions:
@@ -136,23 +188,29 @@ def process_page(ctx: Context, page: int) -> PageResult:
             r.status = "blank"
             r.notes.append(f"blank page (ink share {share:.4f}); logged, not read")
             return r
-        png = render.render_png(ctx.pdf, page, s.dpi, os.path.join(ctx.work_dir, f"p{page:05d}"))
-        blocks = _read_page(ctx, page, png, r)
+        dpi = render.dpi_for_max_side(render.page_size_px(ctx.pdf, page, s.dpi), s.dpi, s.page_reader_max_side_px)
+        if dpi < s.dpi:
+            r.notes.append(f"large page: read at {dpi} dpi")
+        png = render.render_png(ctx.pdf, page, dpi, os.path.join(ctx.work_dir, f"p{page:05d}"))
+        blocks = _read_page(ctx, page, dpi, png, r)
         if blocks is None:
             r.status = "failed"
             return r
         r.blocks = blocks
         if ctx.ocr:
-            _coverage(ctx, page, png, r)
+            _coverage(ctx, page, dpi, png, r)
         if ctx.values:
-            _values(ctx, page, png, r)
+            _values(ctx, page, dpi, png, r)
         _checks(ctx, page, r)
         r.label = pagecheck.page_label(r.blocks, s.page_label_pattern)
     except QuotaExceeded as e:
         ctx.stop.set()
         r.status, r.notes = "failed", r.notes + [str(e)]
-    except (WorkersAIError, OSError, ValueError) as e:
+    except Exception as e:  # one page must never stop a long run: record it as failed, with the traceback
         r.status, r.notes = "failed", r.notes + [f"{type(e).__name__}: {str(e)[:300]}"]
+        os.makedirs(os.path.join(ctx.out_dir, "pages"), exist_ok=True)
+        with open(os.path.join(ctx.out_dir, "pages", f"{page:04d}.error.txt"), "w") as fh:
+            fh.write(traceback.format_exc())
     return r
 
 
@@ -176,37 +234,64 @@ def load_page(out_dir: str, page: int) -> PageResult | None:
                       usage=Usage(**v["usage"]))
 
 
+class RunLocked(RuntimeError):
+    """Another run is writing to the same output folder."""
+
+
+def _lock(out_dir: str, name: str) -> str:
+    path = os.path.join(out_dir, name)
+    if os.path.exists(path):
+        try:
+            pid = int(open(path).read().strip() or 0)
+            os.kill(pid, 0)                                # raises if that process no longer exists
+            if pid != os.getpid():
+                raise RunLocked(f"another run (process {pid}) is writing to {out_dir}; wait for it or stop it")
+        except (ValueError, ProcessLookupError, PermissionError):
+            pass                                           # a lock left by a run that ended: take it over
+    with open(path, "w") as fh:
+        fh.write(str(os.getpid()))
+    return path
+
+
 def run(pdf: str, out_dir: str, pages: list[int] | None, settings: Settings, client: WorkersAI,
         use_coverage: bool = True, use_values: bool = True, resume: bool = False, log=print) -> dict:
+    total = render.page_count(pdf)                         # UnreadablePdf if the file cannot be opened
+    pages = pages or list(range(1, total + 1))
+    outside = [p for p in pages if not 1 <= p <= total]
+    if outside:
+        raise ValueError(f"the PDF has {total} pages; these are outside it: {outside[:10]}")
     os.makedirs(out_dir, exist_ok=True)
-    pages = pages or list(range(1, render.page_count(pdf) + 1))
-    stages = {"page_reader": "run", "value_reader": "run" if use_values else "off", "coverage": "off",
-              "zoom": "not built", "third_vote": "not built"}
-    ocr = None
-    if use_coverage:
-        try:
-            ocr = coverage.PaddleLines(settings)
-            stages["coverage"] = "run"
-        except coverage.CoverageUnavailable as e:
-            stages["coverage"] = f"not run: {e}"
-            log(f"coverage check not run: {e}")
-    results: dict[int, PageResult] = {}
-    todo = []
-    for p in pages:
-        old = load_page(out_dir, p) if resume else None
-        if old:
-            results[p] = old
-        else:
-            todo.append(p)
-    with tempfile.TemporaryDirectory() as work:
-        ctx = Context(pdf, out_dir, work, settings, client, ocr, use_values)
-        with cf.ThreadPoolExecutor(settings.workers) as ex:
-            for r in ex.map(lambda p: process_page(ctx, p), todo):
-                results[r.page] = r
-                save_page(out_dir, r)
-                acc = sum(v.status == "accepted" for v in r.values)
-                log(f"page {r.page}: {r.status}; values {acc}/{len(r.values)} accepted; findings {len(r.findings)}"
-                    + (f"; {r.notes[-1]}" if r.notes else ""))
-    ordered = [results[p] for p in sorted(results)]
-    run_findings = pagecheck.gaps({r.page: r.label for r in ordered if r.status == "read"})
-    return output.write_run(out_dir, ordered, run_findings, settings, stages)
+    lock = _lock(out_dir, settings.lock_file)
+    try:
+        stages = {"page_reader": "run", "value_reader": "run" if use_values else "off", "coverage": "off",
+                  "zoom": "not built", "third_vote": "not built"}
+        ocr = None
+        if use_coverage:
+            try:
+                ocr = coverage.PaddleLines(settings)
+                stages["coverage"] = "run"
+            except coverage.CoverageUnavailable as e:
+                stages["coverage"] = f"not run: {e}"
+                log(f"coverage check not run: {e}")
+        results: dict[int, PageResult] = {}
+        todo = []
+        for p in pages:
+            old = load_page(out_dir, p) if resume else None
+            if old:
+                results[p] = old
+            else:
+                todo.append(p)
+        with tempfile.TemporaryDirectory() as work:
+            ctx = Context(pdf, out_dir, work, settings, client, ocr, use_values)
+            with cf.ThreadPoolExecutor(settings.workers) as ex:
+                for r in ex.map(lambda p: process_page(ctx, p), todo):
+                    results[r.page] = r
+                    save_page(out_dir, r)
+                    acc = sum(v.status == "accepted" for v in r.values)
+                    log(f"page {r.page}: {r.status}; values {acc}/{len(r.values)} accepted; findings {len(r.findings)}"
+                        + (f"; {r.notes[-1]}" if r.notes else ""))
+        ordered = [results[p] for p in sorted(results)]
+        run_findings = pagecheck.gaps({r.page: r.label for r in ordered if r.status == "read"})
+        return output.write_run(out_dir, ordered, run_findings, settings, stages, stopped_on_quota=ctx.stop.is_set())
+    finally:
+        os.remove(lock)

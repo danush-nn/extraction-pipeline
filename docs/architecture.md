@@ -59,11 +59,18 @@ Value status: `accepted`, `different`, `no_answer`, `illegible` (the page reader
 
 | Failure | What happens |
 |---|---|
-| Cloudflare daily limit (free plan) | The run stops reading. Pages not read are marked `failed` with the reason. `--resume` reads them later. |
-| Server error, rate limit or timeout | The SDK retries up to `retries` times with backoff. If the whole-page read still fails, the page is read in two halves; if that fails, the page is `failed` with the error. |
-| Reply cut off, or not valid JSON | The page is read again in two overlapping halves. If a half fails too, the page is `failed`. |
-| PaddleOCR not installed | The coverage check does not run, and `summary.json` says so under `stages`. |
+| Not a PDF, damaged, or password-protected | `extract` stops before it starts: "Not started: cannot open ...", exit code 2. |
+| `--pages` outside the PDF | "Not started", exit code 2. |
+| Another run is writing to the same output folder | "Not started: another run (process N) is writing to ..."; a lock left by a finished run is taken over. |
+| Cloudflare daily limit (free plan) | The run stops reading; pages not read are `failed`. The same command continues later. |
+| Timeout, rate limit or server error | The SDK retries (3 attempts in total). If the whole page still fails, it is read in halves, then quarters. |
+| Reply cut off, or not valid JSON | The page is read in halves, then quarters (`page_split_max_depth`). |
+| Page larger than A3 | Read at a lower dpi so that its longer side is at most 4963 px; Clairic gets a copy of at most 3508 px or 4 MiB. |
+| Clairic fails on a page | The page text is kept; its values are `no_answer` (flagged) and a `value_check_failed` finding is written. |
+| PaddleOCR fails on a page | The page text is kept; a `coverage_check_failed` finding is written. |
+| Any other error on one page | Only that page is `failed`; the run goes on. The traceback is in `pages/NNNN.error.txt`. |
+| Pages still failed at the end | `extract` reads them once more by itself, then reports. Run the same command again to retry. |
 | A check fails | The finding goes to `flagged.jsonl`. Values involved become `check_failed`. Nothing is changed. |
 | Blank page | Logged as `blank` and not read. |
 
-The command exits with code 1 if any page failed.
+Exit code: 0 when every page was read, 1 when a page failed, 2 when the run did not start.

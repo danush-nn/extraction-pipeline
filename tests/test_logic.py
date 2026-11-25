@@ -221,6 +221,90 @@ class Score(unittest.TestCase):
             self.assertEqual(total["critical_found"], 1)
 
 
+class PipelineFailures(unittest.TestCase):
+    def test_dpi_for_max_side(self):
+        from extraction_pipeline.render import dpi_for_max_side
+        self.assertEqual(dpi_for_max_side((2480, 3508), 300, 3508), 300)     # A4: unchanged
+        self.assertEqual(dpi_for_max_side((3508, 4963), 300, 3508), 212)     # A3: smaller copy
+
+    def test_unreadable_file_gives_a_clear_error(self):
+        import tempfile
+        from extraction_pipeline.render import UnreadablePdf, page_count
+        with tempfile.NamedTemporaryFile(suffix=".pdf") as f:
+            f.write(b"this is not a pdf")
+            f.flush()
+            with self.assertRaises(UnreadablePdf):
+                page_count(f.name)
+
+    def test_second_run_in_the_same_folder_is_refused(self):
+        import subprocess
+        import tempfile
+        from extraction_pipeline.pipeline import RunLocked, _lock
+        with tempfile.TemporaryDirectory() as td:
+            other = subprocess.Popen(["sleep", "5"])
+            try:
+                with open(os.path.join(td, ".run.lock"), "w") as fh:
+                    fh.write(str(other.pid))
+                with self.assertRaises(RunLocked):
+                    _lock(td, ".run.lock")
+            finally:
+                other.kill()
+                other.wait()
+            self.assertTrue(os.path.exists(_lock(td, ".run.lock")))     # a lock of a finished run is taken over
+
+    def test_unexpected_error_fails_only_that_page(self):
+        import tempfile
+        from unittest import mock
+        from extraction_pipeline import pipeline
+        with tempfile.TemporaryDirectory() as td:
+            ctx = pipeline.Context("doc.pdf", td, td, S, None)
+            with mock.patch.object(pipeline.render, "ink_share", side_effect=KeyError("boom")):
+                r = pipeline.process_page(ctx, 7)
+            self.assertEqual(r.status, "failed")
+            self.assertIn("KeyError", r.notes[-1])
+            self.assertTrue(os.path.exists(os.path.join(td, "pages", "0007.error.txt")))
+
+    def test_a_part_that_cannot_be_read_is_split_again(self):
+        from unittest import mock
+        from extraction_pipeline import pipeline
+        from extraction_pipeline.models import PageResult
+        calls = []
+
+        def read(client, settings, png, part=False):
+            calls.append(png)
+            name = png.rsplit("part", 1)[-1]
+            depth = name.count(".") + 1
+            reply = mock.Mock(usage={}, seconds=0, finish_reason="length" if depth < 2 else "stop")
+            return ([{"type": "text", "text": name}] if depth == 2 else None), reply
+        ctx = pipeline.Context("doc.pdf", "out", "work", S, None)
+        r = PageResult(1, "read")
+        with mock.patch.object(pipeline.render, "render_png", side_effect=lambda pdf, p, dpi, base, crop=None: base), \
+                mock.patch.object(pipeline.page_reader, "read", side_effect=read):
+            blocks = pipeline._split(ctx, 1, 300, (0, 0, 100, 400), "", 1, r)
+        self.assertEqual([b["part"] for b in blocks], ["1.1", "1.2", "2.1", "2.2"])     # halves, then quarters
+
+    def test_value_reader_failure_keeps_the_page_text(self):
+        import tempfile
+        from unittest import mock
+        from extraction_pipeline import pipeline
+        from extraction_pipeline.cloudflare import WorkersAIError
+        from extraction_pipeline.models import PageResult
+
+        class Client:
+            def run_fields(self, *a, **k):
+                raise WorkersAIError("UnprocessableEntityError HTTP 422: image dimensions are too large")
+        with tempfile.NamedTemporaryFile(suffix=".png") as png:
+            png.write(b"x")
+            png.flush()
+            ctx = pipeline.Context("doc.pdf", "out", "work", S, Client())
+            r = PageResult(1, "read", blocks=[{"type": "text", "text": "Total amount 58650 only"}])
+            with mock.patch.object(pipeline.render, "page_size_px", return_value=(2480, 3508)):
+                pipeline._values(ctx, 1, 300, png.name, r)
+        self.assertEqual(r.status, "read")
+        self.assertEqual([v.status for v in r.values], ["no_answer"])
+        self.assertEqual([f.kind for f in r.findings], ["value_check_failed"])
+
+
 class Cli(unittest.TestCase):
     def test_default_output_folder_comes_from_the_file_name(self):
         from extraction_pipeline.cli import default_out

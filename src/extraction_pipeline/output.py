@@ -40,7 +40,8 @@ def cost(u: Usage, s: Settings) -> float:
             + u.value_reader_in * price(s.value_reader_model, "input")) / 1e6
 
 
-def write_run(out_dir: str, results: list[PageResult], run_findings: list, settings: Settings, stages: dict) -> dict:
+def write_run(out_dir: str, results: list[PageResult], run_findings: list, settings: Settings, stages: dict,
+              stopped_on_quota: bool = False) -> dict:
     values = [v for r in results for v in r.values]
     findings = [f for r in results for f in r.findings] + run_findings
     flagged = [v for v in values if v.status != "accepted"]
@@ -68,6 +69,7 @@ def write_run(out_dir: str, results: list[PageResult], run_findings: list, setti
         "usage": total.__dict__, "cost_usd_estimate": round(cost(total, settings), 4),
         "models": {"page_reader": settings.page_reader_model, "value_reader": settings.value_reader_model},
         "failed_pages": [{"page": r.page, "notes": r.notes} for r in results if r.status == "failed"],
+        "stopped_on_quota": stopped_on_quota,
     }
     json.dump(summary, open(os.path.join(out_dir, "summary.json"), "w"), ensure_ascii=False, indent=1)
     return summary

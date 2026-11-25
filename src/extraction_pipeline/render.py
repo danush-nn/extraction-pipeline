@@ -6,9 +6,16 @@ import re
 import subprocess
 
 
+class UnreadablePdf(ValueError):
+    """The file is not a PDF that Poppler can open: damaged, password-protected, or another format."""
+
+
 def page_count(pdf: str) -> int:
-    out = subprocess.run(["pdfinfo", pdf], capture_output=True, text=True, check=True).stdout
-    return int(re.search(r"^Pages:\s+(\d+)", out, re.M).group(1))
+    r = subprocess.run(["pdfinfo", pdf], capture_output=True, text=True)
+    m = re.search(r"^Pages:\s+(\d+)", r.stdout, re.M)
+    if r.returncode != 0 or not m:
+        raise UnreadablePdf(f"cannot open {pdf}: {(r.stderr or r.stdout).strip()[:300] or 'not a PDF'}")
+    return int(m.group(1))
 
 
 def page_size_px(pdf: str, page: int, dpi: int) -> tuple[int, int]:
@@ -19,6 +26,12 @@ def page_size_px(pdf: str, page: int, dpi: int) -> tuple[int, int]:
     if rot and int(rot.group(1)) % 180 == 90:
         w, h = h, w
     return round(w * dpi / 72), round(h * dpi / 72)
+
+
+def dpi_for_max_side(page_px: tuple[int, int], dpi: int, max_side: int) -> int:
+    """The highest dpi, at most `dpi`, at which the page's longer side fits in max_side pixels."""
+    longest = max(page_px)
+    return dpi if longest <= max_side else int(dpi * max_side / longest)
 
 
 def render_png(pdf: str, page: int, dpi: int, out_base: str, crop: tuple[int, int, int, int] | None = None) -> str:

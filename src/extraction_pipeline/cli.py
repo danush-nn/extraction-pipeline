@@ -15,7 +15,7 @@ import json
 import os
 import re
 
-from . import pipeline, readiness, score
+from . import pipeline, readiness, render, score
 from .cloudflare import WorkersAI
 from .config import REPO_ROOT, Settings, credentials
 
@@ -103,8 +103,17 @@ def main(argv: list[str] | None = None) -> int:
         out = a.out or default_out(a.pdf, settings)
         resume = not a.fresh and os.path.isdir(os.path.join(out, "pages"))
         print(f"{'Continuing' if resume else 'Starting'}: {a.pdf} -> {out}")
-        summary = pipeline.run(a.pdf, out, parse_pages(a.pages), settings, WorkersAI(credentials(), settings),
-                               resume=resume)
+        client = WorkersAI(credentials(), settings)
+        try:
+            summary = pipeline.run(a.pdf, out, parse_pages(a.pages), settings, client, resume=resume)
+            for _ in range(settings.extract_retry_passes):
+                if not summary["failed_pages"] or summary["stopped_on_quota"]:
+                    break
+                print(f"Reading {len(summary['failed_pages'])} failed page(s) again")
+                summary = pipeline.run(a.pdf, out, parse_pages(a.pages), settings, client, resume=True)
+        except (render.UnreadablePdf, pipeline.RunLocked, ValueError) as e:
+            print(f"Not started: {e}")
+            return 2
         print(report(summary, out, score.score(out, a.truth) if a.truth else None))
         return 0 if not summary["failed_pages"] else 1
 

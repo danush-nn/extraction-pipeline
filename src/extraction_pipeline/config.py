@@ -45,7 +45,9 @@ class Settings:
     blank_check_dpi: int = 30
     blank_pixel_level: int = 128                           # a pixel darker than this counts as ink
     blank_ink_share: float = 0.002                         # less ink than this: blank page
-    halves_overlap: float = 0.06                           # overlap of the two halves when a reply is cut off
+    halves_overlap: float = 0.06                           # overlap of the two parts when a page is split
+    page_reader_max_side_px: int = 4963                    # an A3 page at 300 dpi; larger pages are rendered smaller
+    page_split_max_depth: int = 2                          # a page that cannot be read whole: halves, then quarters
 
     # ---------------------------------------------------------------- page reader
     page_reader_prompt: str = PAGE_READER_PROMPT
@@ -61,8 +63,13 @@ class Settings:
     # each table row with up to 10 properties gave 39 of 40 right; 20 properties in one field left most unanswered.
     max_questions_per_field: int = 10
     max_fields_per_request: int = 12
-    value_reader_max_image_bytes: int = 4 * 1024 * 1024   # Clairic: 4 MiB for each image (Cloudflare model page)
-    value_reader_fallback_dpi: int = 200                  # used only when a 300 dpi page image is larger than that
+    # Clairic rejects big images: 4 MiB for each image (Cloudflare model page), and "image dimensions are too large"
+    # for an A3 page at 300 dpi (3508 x 4963 px). An A4 page at 300 dpi (2480 x 3508 px) works, so a page with a
+    # longer side gets a smaller copy for Clairic only.
+    value_reader_max_image_bytes: int = 4 * 1024 * 1024
+    value_reader_max_side_px: int = 3508
+    value_reader_dpi_step: float = 0.8                    # each smaller copy is rendered at 80% of the last dpi
+    value_reader_min_dpi: int = 100                       # never smaller than this
     question_context_chars: int = 80                       # text kept on each side of a value
     question_label_chars: int = 70
     question_header_chars: int = 40
@@ -110,6 +117,8 @@ class Settings:
     # ---------------------------------------------------------------- run
     workers: int = 6
     runs_dir: str = "runs"                                 # `extract` writes to <repo>/runs/<file name>
+    extract_retry_passes: int = 1                          # `extract` reads failed pages again this many times
+    lock_file: str = ".run.lock"                           # one run at a time in an output folder
 
 
 # Listed prices in US dollars for each 1 million tokens, from the Cloudflare model catalog (25 November 2026).
