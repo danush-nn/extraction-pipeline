@@ -8,6 +8,7 @@
 | [`accuracy.md`](accuracy.md) | What "100% accurate" means here, the checks that give it, and how it is proved with a gold set |
 | [`setup.md`](setup.md) | Accounts, services, install, run, verification checklist, costs |
 | [`decisions.md`](decisions.md) | Each design decision, with its date and reason |
+| [`research/rca-isro-68.md`](research/rca-isro-68.md) | Root cause analysis of the 68-page test run: wrong values accepted, data lost, causes, proposed actions |
 | [`research/model-evaluation.md`](research/model-evaluation.md) | Every model tested on Cloudflare, with results |
 | [`research/test-kit-check.md`](research/test-kit-check.md) | Check of the earlier Ferrock extraction test kit, and what of it is kept |
 | [`research/sarvam-and-document-ai.md`](research/sarvam-and-document-ai.md) | Earlier trials of Sarvam Extract and Google Document AI OCR |
