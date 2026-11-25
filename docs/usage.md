@@ -17,26 +17,27 @@ Expected: six `ready` lines, last line `READY`.
 ## 2. Run
 
 ```sh
-.venv/bin/extraction-pipeline run FILE.pdf --out runs/NAME                # all pages
-.venv/bin/extraction-pipeline run FILE.pdf --out runs/NAME --pages 1-5    # some pages: 1-5, 5,9,12
-.venv/bin/extraction-pipeline run FILE.pdf --out runs/NAME --resume       # continue after a stop
+python3 extract.py FILE.pdf                    # every page; results in runs/<file name>/
+python3 extract.py FILE.pdf --pages 1-5        # some pages: 1-5, 5,9,12
+python3 extract.py FILE.pdf --truth DIR        # also score against verified pages
+python3 extract.py FILE.pdf --fresh            # start again
 ```
 
-Add `caffeinate -i` in front of a long run so the Mac does not sleep.
+The same command continues a run that stopped: finished pages are kept.
 
 Expected:
 - one line for each page, for example `page 405: read; values 9/13 accepted; findings 1`;
-- then a summary;
-- exit code 0. Exit code 1 means a page failed; run again with `--resume`.
+- then a report: pages, values accepted and flagged, findings, cost, output folder;
+- exit code 0. Exit code 1 means a page failed; run the same command again.
 
 About $0.01 and 1 minute for each page. The ISRO file (910 pages) takes about 4 hours and costs about $9.
 
 ## 3. Check the outputs
 
 ```sh
-cat runs/NAME/summary.json
-cat runs/NAME/flagged.jsonl
-open runs/NAME/pages/0001.md
+cat runs/FILE-NAME/summary.json
+cat runs/FILE-NAME/flagged.jsonl
+open runs/FILE-NAME/pages/0001.md
 ```
 
 | File | Expected |
@@ -67,9 +68,10 @@ open runs/NAME/pages/0001.md
 ## 4. Test accuracy and data loss (ISRO 68-page set)
 
 ```sh
-.venv/bin/extraction-pipeline run data/isro-68/isro-68.pdf --out runs/isro-68
-.venv/bin/extraction-pipeline score runs/isro-68 --truth data/isro-68/truth
+python3 extract.py data/isro-68/isro-68.pdf --truth data/isro-68/truth
 ```
+
+The report ends with `Accuracy` (accepted values not on the verified pages) and `Coverage` (numbers and words found).
 
 Expected, from measurements so far:
 

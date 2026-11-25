@@ -109,6 +109,7 @@ class Settings:
 
     # ---------------------------------------------------------------- run
     workers: int = 6
+    runs_dir: str = "runs"                                 # `extract` writes to <repo>/runs/<file name>
 
 
 # Listed prices in US dollars for each 1 million tokens, from the Cloudflare model catalog (25 November 2026).

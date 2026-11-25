@@ -222,6 +222,22 @@ class Score(unittest.TestCase):
 
 
 class Cli(unittest.TestCase):
+    def test_default_output_folder_comes_from_the_file_name(self):
+        from extraction_pipeline.cli import default_out
+        out = default_out("/x/ISRO AITF - Contract (Combined).pdf", S)
+        self.assertTrue(out.endswith(os.path.join("runs", "ISRO-AITF-Contract-Combined")), out)
+
+    def test_report_names_failures_and_the_output(self):
+        from extraction_pipeline.cli import report
+        summary = {"pages": 3, "pages_by_status": {"read": 2, "blank": 0, "failed": 1}, "values": 10,
+                   "values_by_status": {"accepted": 8, "different": 2}, "values_accepted": 8, "values_flagged": 2,
+                   "findings": 1, "findings_by_kind": {"text_not_in_output": 1}, "cost_usd_estimate": 0.03,
+                   "stages": {"coverage": "run"}}
+        text = report(summary, "runs/x")
+        self.assertIn("2 read, 0 blank, 1 failed", text)
+        self.assertIn("8 accepted, 2 flagged (different 2)", text)
+        self.assertIn("run the same command again", text)
+
     def test_pages(self):
         self.assertEqual(parse_pages("1-3,7,2"), [1, 2, 3, 7])
         self.assertIsNone(parse_pages(None))

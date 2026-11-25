@@ -33,7 +33,7 @@ python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e .                        # add '.[ocr]' for the PaddleOCR coverage check
 cp .env.example .env                    # fill in CF_ACCOUNT_ID and CF_API_TOKEN, never commit it
 extraction-pipeline check               # prints READY when credentials, models, Poppler and PaddleOCR work
-extraction-pipeline run FILE.pdf --out runs/FILE --pages 1-5
+python3 extract.py FILE.pdf             # one command: every page, report at the end, results in runs/<file name>/
 ```
 
 Results in `runs/FILE/`:

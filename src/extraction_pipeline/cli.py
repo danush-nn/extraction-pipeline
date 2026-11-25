@@ -1,5 +1,6 @@
 """Command line.
 
+  extraction-pipeline extract FILE.pdf [--pages 1-5,9] [--truth DIR] [--fresh]    (also: python3 extract.py FILE.pdf)
   extraction-pipeline run FILE.pdf --out OUT_DIR [--pages 1-5,9] [--no-coverage] [--no-values] [--resume]
   extraction-pipeline score OUT_DIR --truth VERIFIED_PAGES_DIR
   extraction-pipeline check [--no-ocr]
@@ -11,10 +12,12 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import os
+import re
 
 from . import pipeline, readiness, score
 from .cloudflare import WorkersAI
-from .config import Settings, credentials
+from .config import REPO_ROOT, Settings, credentials
 
 
 def parse_pages(spec: str | None) -> list[int] | None:
@@ -27,9 +30,49 @@ def parse_pages(spec: str | None) -> list[int] | None:
     return sorted(set(out))
 
 
+def default_out(pdf: str, settings: Settings) -> str:
+    """runs/<file name without extension>, with characters that are awkward in a shell replaced."""
+    name = re.sub(r"[^A-Za-z0-9._]+", "-", os.path.splitext(os.path.basename(pdf))[0]).strip("-.") or "document"
+    return os.path.join(REPO_ROOT, settings.runs_dir, name)
+
+
+def report(summary: dict, out: str, score_total: dict | None = None) -> str:
+    """The short report printed at the end of `extract`."""
+    p, v = summary["pages_by_status"], summary["values_by_status"]
+    lines = [
+        "",
+        f"Pages     {summary['pages']}: {p['read']} read, {p['blank']} blank, {p['failed']} failed",
+        f"Values    {summary['values']}: {summary['values_accepted']} accepted, {summary['values_flagged']} flagged"
+        + (f" ({', '.join(f'{k} {n}' for k, n in sorted(v.items()) if k != 'accepted')})" if summary["values_flagged"] else ""),
+        f"Findings  {summary['findings']}" + (f": {', '.join(f'{k} {n}' for k, n in summary['findings_by_kind'].items())}"
+                                              if summary["findings"] else ""),
+        f"Cost      ${summary['cost_usd_estimate']:.2f}",
+    ]
+    if summary["stages"].get("coverage") != "run":
+        lines.append(f"Warning   coverage check {summary['stages']['coverage']}")
+    if score_total:
+        lines += [f"Accuracy  accepted values not on the verified pages: {score_total['accepted_not_in_truth']} "
+                  f"of {score_total['values_accepted']} (check each on the scan)",
+                  f"Coverage  numbers, dates, amounts found: {score_total['critical_found_pct']}%; "
+                  f"words found: {score_total['words_found_pct']}%"]
+    lines += [f"Output    {out}",
+              "          flagged.jsonl   what a person must check",
+              "          pages/NNNN.md   the text of each page",
+              "          summary.json    all counts" + ("; score.json  accuracy details" if score_total else "")]
+    if p["failed"]:
+        lines.append("Not done  some pages failed: run the same command again to read them")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="extraction-pipeline")
     sub = ap.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("extract", help="extract a PDF: one command, continues an earlier run, prints a report")
+    e.add_argument("pdf")
+    e.add_argument("--pages", help="for example 1-5,9 (default: every page)")
+    e.add_argument("--truth", help="folder of verified pages NNNN.json: also score accuracy and data loss")
+    e.add_argument("--out", help="output folder (default: runs/<file name>)")
+    e.add_argument("--fresh", action="store_true", help="start again instead of continuing an earlier run")
     r = sub.add_parser("run", help="extract a PDF")
     r.add_argument("pdf")
     r.add_argument("--out", required=True)
@@ -52,6 +95,18 @@ def main(argv: list[str] | None = None) -> int:
         ready = all(ok for _, ok, _ in results)
         print("READY" if ready else "NOT READY")
         return 0 if ready else 1
+
+    if a.cmd == "extract":
+        settings = Settings()
+        if not os.path.isfile(a.pdf):
+            raise SystemExit(f"file not found: {a.pdf}")
+        out = a.out or default_out(a.pdf, settings)
+        resume = not a.fresh and os.path.isdir(os.path.join(out, "pages"))
+        print(f"{'Continuing' if resume else 'Starting'}: {a.pdf} -> {out}")
+        summary = pipeline.run(a.pdf, out, parse_pages(a.pages), settings, WorkersAI(credentials(), settings),
+                               resume=resume)
+        print(report(summary, out, score.score(out, a.truth) if a.truth else None))
+        return 0 if not summary["failed_pages"] else 1
 
     if a.cmd == "score":
         print(json.dumps(score.score(a.out, a.truth), indent=1))
