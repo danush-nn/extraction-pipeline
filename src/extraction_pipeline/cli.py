@@ -42,12 +42,16 @@ def report(summary: dict, out: str, score_total: dict | None = None) -> str:
     lines = [
         "",
         f"Pages     {summary['pages']}: {p['read']} read, {p['blank']} blank, {p['failed']} failed",
-        f"Values    {summary['values']}: {summary['values_accepted']} accepted, {summary['values_flagged']} flagged"
-        + (f" ({', '.join(f'{k} {n}' for k, n in sorted(v.items()) if k != 'accepted')})" if summary["values_flagged"] else ""),
+        f"Values    {summary['values']}: {summary['values_accepted']} accepted, {summary['values_decided']} decided, "
+        f"{summary['values_flagged']} flagged"
+        + (f" ({', '.join(f'{k} {n}' for k, n in sorted(v.items()) if k not in ('accepted', 'decided'))})" if summary["values_flagged"] else ""),
         f"Findings  {summary['findings']}" + (f": {', '.join(f'{k} {n}' for k, n in summary['findings_by_kind'].items())}"
                                               if summary["findings"] else ""),
         f"Cost      ${summary['cost_usd_estimate']:.2f}",
     ]
+    tm = summary.get("time") or {}
+    if tm.get("pages_a_minute"):
+        lines.append(f"Time      {tm['wall_seconds'] / 60:.1f} minutes for {tm['pages_read_in_this_run']} pages: {tm['pages_a_minute']} pages a minute")
     cov = summary.get("coverage") or {}
     if summary["stages"].get("coverage") != "run":
         lines.append(f"Warning   coverage check {summary['stages']['coverage']}")
@@ -57,10 +61,11 @@ def report(summary: dict, out: str, score_total: dict | None = None) -> str:
                      f"{cov['still_missing']} still missing (flagged)"
                      + (f"; OCR failed on {cov['pages_ocr_failed']} page(s)" if cov["pages_ocr_failed"] else ""))
     if score_total:
-        lines += [f"Accuracy  accepted values not on the verified pages: {score_total['accepted_not_in_truth']} "
-                  f"of {score_total['values_accepted']} (check each on the scan)",
-                  f"Coverage  numbers, dates, amounts found: {score_total['critical_found_pct']}%; "
-                  f"words found: {score_total['words_found_pct']}%"]
+        lines += [f"Accuracy  accepted values that differ from the verified pages: {score_total['accepted_not_in_truth']} "
+                  f"of {score_total['values_accepted']} (list in score.json); stamps and folios not in the verified "
+                  f"text: {score_total['accepted_marks_not_in_truth']}",
+                  f"Coverage  verified numbers found: {score_total['numbers_found']:,} of {score_total['truth_numbers']:,} "
+                  f"({score_total['numbers_found_pct']}%); words found: {score_total['words_found_pct']}%"]
     lines += [f"Output    {out}",
               "          flagged.jsonl   what a person must check",
               "          pages/NNNN.md   the text of each page",
@@ -78,7 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("pdf")
     e.add_argument("--pages", help="for example 1-5,9 (default: every page)")
     e.add_argument("--truth", help="folder of verified pages NNNN.json: also score accuracy and data loss")
-    e.add_argument("--out", help="output folder (default: runs/<file name>)")
+    e.add_argument("--name", help="name of the run: results go to runs/NAME (default: the file name)")
+    e.add_argument("--out", help="output folder (overrides --name)")
     e.add_argument("--fresh", action="store_true", help="start again instead of continuing an earlier run")
     r = sub.add_parser("run", help="extract a PDF")
     r.add_argument("pdf")
@@ -107,7 +113,7 @@ def main(argv: list[str] | None = None) -> int:
         settings = Settings()
         if not os.path.isfile(a.pdf):
             raise SystemExit(f"file not found: {a.pdf}")
-        out = a.out or default_out(a.pdf, settings)
+        out = a.out or (os.path.join(REPO_ROOT, settings.runs_dir, a.name) if a.name else default_out(a.pdf, settings))
         resume = not a.fresh and os.path.isdir(os.path.join(out, "pages"))
         print(f"{'Continuing' if resume else 'Starting'}: {a.pdf} -> {out}")
         client = WorkersAI(credentials(), settings)

@@ -6,6 +6,8 @@ text are rejected by Clairic ("structured items must be objects"), so only objec
 """
 from __future__ import annotations
 
+import concurrent.futures
+
 from ..cloudflare import WorkersAI
 from ..config import Settings
 from ..models import FieldGroup
@@ -21,9 +23,14 @@ def answer(client: WorkersAI, settings: Settings, png_path: str, groups: list[Fi
     """Returns ({question id: value}, {question id: field confidence}, input tokens, seconds)."""
     values, conf, tokens, seconds = {}, {}, 0, 0.0
     n = settings.max_fields_per_request
-    for i in range(0, len(groups), n):
-        batch = groups[i:i + n]
-        reply = client.run_fields(settings.value_reader_model, settings.value_reader_name, build_fields(batch), png_path)
+    asked = [g for g in groups if g.ask]
+    batches = [asked[i:i + n] for i in range(0, len(asked), n)]
+    if not batches:
+        return values, conf, tokens, seconds
+    with concurrent.futures.ThreadPoolExecutor(min(len(batches), settings.value_reader_parallel)) as ex:
+        replies = list(ex.map(lambda b: client.run_fields(settings.value_reader_model, settings.value_reader_name,
+                                                          build_fields(b), png_path), batches))
+    for batch, reply in zip(batches, replies):
         tokens += int(reply.usage.get("input_tokens") or 0)
         seconds += reply.seconds
         answers = reply.result.get("answers") or {}

@@ -101,9 +101,13 @@ def text_questions(bi: int, text: str, s: Settings, anchor: str = "") -> tuple[l
                 continue
             after = f' that comes after the text "{_clean(anchor[-s.question_anchor_chars:], s.question_label_chars)}" in reading order' if anchor else ""
             nth = f" (number {k + 1} of {len(spans)} in that spot)" if len(spans) > 1 else ""
-            questions.append(Question(id=qid, field="", prop=f"t{k}", kind="text", where=where, expected=span,
+            questions.append(Question(id=qid, field="", prop=f"t{k}", kind="lone", where=where, expected=span,
                                       instructions=s.lone_number_question.format(after=after, nth=nth)))
-        return _group(f"b{bi}", "A number that stands on its own on the page", questions, s.max_questions_per_field), illegible
+        # a lone number (folio, stamp) has no words to find it by: the decision step checks it with the OCR
+        groups = _group(f"b{bi}", "A number that stands on its own on the page", questions, s.max_questions_per_field)
+        for g in groups:
+            g.ask = False
+        return groups, illegible
     for k, m in enumerate(NUMBER.finditer(text)):
         span = m.group()
         if not has_value(span):

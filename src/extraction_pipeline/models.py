@@ -18,7 +18,7 @@ class Question:
     prop: str               # the property name inside that field
     instructions: str       # what to read, without the value
     expected: str           # the value as the page reader wrote it
-    kind: str               # "cell" or "text"
+    kind: str               # "cell", "text", or "lone" (a number alone on the page: checked with the OCR, not asked)
     where: str              # human-readable location, for the output
 
 
@@ -27,6 +27,7 @@ class FieldGroup:
     name: str
     instructions: str
     questions: list[Question] = field(default_factory=list)
+    ask: bool = True        # False: not sent to the value reader
 
 
 @dataclass
@@ -37,9 +38,21 @@ class ValueResult:
     where: str
     page_reader: str
     value_reader: str | None
-    status: str             # accepted | different | no_answer | illegible | check_failed
+    status: str             # accepted | decided | different | no_answer | illegible | check_failed
     checks: list[str] = field(default_factory=list)
     confidence: float | None = None
+    value: str = ""         # the final value: the page reader's, or the reading that the decision step chose
+    ocr: str | None = None  # the digits PaddleOCR read at this place, when it found the value
+    box: list | None = None  # where PaddleOCR found the value: x0, y0, x1, y1 on the upright page image
+    decision: dict | None = None   # how a difference was settled: method, probability, candidates
+
+    def __post_init__(self) -> None:
+        if not self.value:
+            self.value = self.page_reader
+
+    @property
+    def final(self) -> bool:
+        return self.status in ("accepted", "decided")
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -62,12 +75,14 @@ class Usage:
     page_reader_in: int = 0
     page_reader_out: int = 0
     value_reader_in: int = 0
+    decision_in: int = 0
     seconds: float = 0.0
 
     def add(self, other: "Usage") -> None:
         self.page_reader_in += other.page_reader_in
         self.page_reader_out += other.page_reader_out
         self.value_reader_in += other.value_reader_in
+        self.decision_in += other.decision_in
         self.seconds += other.seconds
 
 
@@ -82,3 +97,4 @@ class PageResult:
     notes: list[str] = field(default_factory=list)
     label: int | None = None            # printed page number, if found
     coverage: dict = field(default_factory=dict)   # PaddleOCR lines and the comparison with the page text
+    timings: dict = field(default_factory=dict)    # seconds for each stage of this page

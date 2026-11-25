@@ -15,12 +15,13 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 VENV = os.path.join(ROOT, ".venv")
 VENV_PYTHON = os.path.join(VENV, "bin", "python")
 
-if os.path.realpath(sys.prefix) != os.path.realpath(VENV):
-    if not os.path.exists(VENV_PYTHON):
-        sys.exit("The .venv folder is missing: do the set-up in docs/usage.md, step 1.")
-    os.execv(VENV_PYTHON, [VENV_PYTHON, os.path.abspath(__file__), *sys.argv[1:]])
-
 sys.path.insert(0, os.path.join(ROOT, "src"))
-from extraction_pipeline.cli import main  # noqa: E402
 
-sys.exit(main(["extract", *sys.argv[1:]]))
+if __name__ == "__main__":      # the OCR worker processes import this file; only the first start runs the command
+    if os.path.realpath(sys.prefix) != os.path.realpath(VENV):
+        if not os.path.exists(VENV_PYTHON):
+            sys.exit("The .venv folder is missing: do the set-up in docs/usage.md, step 1.")
+        os.execv(VENV_PYTHON, [VENV_PYTHON, os.path.abspath(__file__), *sys.argv[1:]])
+    from extraction_pipeline.cli import main
+
+    sys.exit(main(["extract", *sys.argv[1:]]))

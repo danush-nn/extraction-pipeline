@@ -18,9 +18,20 @@ from extraction_pipeline.config import Credentials, Settings  # noqa: E402
 S = replace(Settings(), retries=0)          # no SDK retries in tests: one request per call
 CREDS = Credentials("acc123", "scoped-token")
 QUOTA = {"errors": [{"message": "AiError: you have used up your daily free allocation of 10,000 neurons"}], "success": False}
-CHAT_OK = {"id": "x", "object": "chat.completion", "created": 0, "model": "m",
-           "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": '{"blocks": []}'}}],
-           "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}}
+def chunk(**kw):
+    return dict({"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "m", "choices": []}, **kw)
+
+
+CHAT_OK = [chunk(choices=[{"index": 0, "delta": {"role": "assistant", "content": '{"blocks"'}, "finish_reason": None}]),
+           chunk(choices=[{"index": 0, "delta": {"content": ": []}"}, "finish_reason": None}]),
+           chunk(choices=[{"index": 0, "delta": {}, "finish_reason": "stop"}]),
+           chunk(usage={"prompt_tokens": 7, "completion_tokens": 3, "total_tokens": 10})]
+
+
+def stream(chunks):
+    """A streamed reply as Workers AI sends it: server-sent events, then [DONE]."""
+    body = "".join(f"data: {json.dumps(c)}\n\n" for c in chunks) + "data: [DONE]\n\n"
+    return httpx2.Response(200, content=body.encode(), headers={"content-type": "text/event-stream"})
 RUN_OK = {"success": True, "result": {"answers": {"probe": {"value": {"text": None}}}, "usage": {"input_tokens": 9}}}
 
 
@@ -47,19 +58,29 @@ class PageReader(unittest.TestCase):
 
         def handler(req):
             seen.append(json.loads(req.content))
-            return httpx2.Response(200, json=CHAT_OK)
+            return stream(CHAT_OK)
         w = client(chat_handler=handler)
         w.chat_with_image(S.page_reader_model, "p", png(), 10, None)
         w.chat_with_image(S.page_reader_model, "p", png(), 10, "medium")
         self.assertNotIn("reasoning_effort", seen[0])
         self.assertEqual(seen[1]["reasoning_effort"], "medium")
+        self.assertTrue(seen[0]["stream"])
+
+    def test_streamed_reply_is_joined_with_its_finish_reason_and_usage(self):
+        r = client(chat_handler=lambda req: stream(CHAT_OK)).chat(S.page_reader_model, "p", 5)
+        self.assertEqual((r.text, r.finish_reason, r.usage["prompt_tokens"]), ('{"blocks": []}', "stop", 7))
+
+    def test_stream_that_stops_without_a_finish_reason_is_an_error(self):
+        w = client(chat_handler=lambda req: stream(CHAT_OK[:2]))        # the connection ends in the middle of the reply
+        with self.assertRaises(WorkersAIError):
+            w.chat(S.page_reader_model, "p", 5)
 
     def test_url_and_token(self):
         seen = []
 
         def handler(req):
             seen.append(req)
-            return httpx2.Response(200, json=CHAT_OK)
+            return stream(CHAT_OK)
         client(chat_handler=handler).chat(S.page_reader_model, "p", 5)
         self.assertEqual(str(seen[0].url), f"{S.api_root}/accounts/acc123/ai/v1/chat/completions")
         self.assertEqual(seen[0].headers["authorization"], "Bearer scoped-token")
@@ -75,8 +96,8 @@ class PageReader(unittest.TestCase):
             w.chat(S.page_reader_model, "p", 5)
         self.assertNotIsInstance(e.exception, QuotaExceeded)
 
-    def test_reply_without_choices_is_a_page_failure_not_a_crash(self):
-        w = client(chat_handler=lambda req: httpx2.Response(200, json=dict(CHAT_OK, choices=[])))
+    def test_empty_reply_is_a_page_failure_not_a_crash(self):
+        w = client(chat_handler=lambda req: stream([]))
         with self.assertRaises(WorkersAIError):
             w.chat(S.page_reader_model, "p", 5)
 
@@ -92,6 +113,19 @@ class ValueReader(unittest.TestCase):
         self.assertEqual(seen[0].url.raw_path.decode(), f"/client/v4/accounts/acc123/ai/run/{S.value_reader_model}")
         self.assertEqual(seen[0].headers["authorization"], "Bearer scoped-token")
         self.assertEqual(r.usage["input_tokens"], 9)
+
+    def test_decision_request_carries_state_questions_and_image(self):
+        seen = []
+
+        def handler(req):
+            seen.append(req)
+            return httpx.Response(200, json={"success": True, "result": {"answers": {"reading": {"probabilities": {"a": 1.0}}}, "usage": {"input_tokens": 5}}})
+        w = client(run_handler=handler)
+        r = w.run_decision(S.decision_model, S.decision_model_name, "state", {"reading": {"type": "choice"}}, png())
+        body = json.loads(seen[0].content)
+        self.assertEqual(seen[0].url.raw_path.decode(), f"/client/v4/accounts/acc123/ai/run/{S.decision_model}")
+        self.assertEqual((body["model"], body["state"], sorted(body)), ("clef", "state", ["images", "model", "questions", "state"]))
+        self.assertEqual(r.result["answers"]["reading"]["probabilities"]["a"], 1.0)
 
     def test_daily_quota_stops_the_run(self):
         w = client(run_handler=lambda req: httpx.Response(429, json=QUOTA))

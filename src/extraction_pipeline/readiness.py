@@ -55,6 +55,14 @@ def run_checks(settings: Settings, include_ocr: bool = True) -> list[tuple[str, 
             out.append(("value reader " + settings.value_reader_model, ok, f"answered in {r.seconds} s" if ok else str(r.result)[:200]))
         except (QuotaExceeded, WorkersAIError) as e:
             out.append(("value reader " + settings.value_reader_model, False, str(e)[:200]))
+        question = {"probe": {"type": "choice", "instructions": "Is the image empty?",
+                              "criteria": {"a": "The image is empty", "b": "The image has text"}}}
+        try:
+            r = client.run_decision(settings.decision_model, settings.decision_model_name, "A blank image.", question, png)
+            ok = "answers" in r.result
+            out.append(("decision model " + settings.decision_model, ok, f"answered in {r.seconds} s" if ok else str(r.result)[:200]))
+        except (QuotaExceeded, WorkersAIError) as e:
+            out.append(("decision model " + settings.decision_model, False, str(e)[:200]))
     if include_ocr:
         try:
             from .coverage import PaddleLines

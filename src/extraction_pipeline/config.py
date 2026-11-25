@@ -26,6 +26,8 @@ class Settings:
     page_reader_model: str = "@cf/qwen/qwen3.8-27b"       # writes out the whole page
     value_reader_model: str = "@cf/cloudflare/clairic"     # reads each value again from the image
     value_reader_name: str = "clairic"                     # the "model" field of a Clairic request
+    decision_model: str = "@cf/cloudflare/clef"            # decides between different readings of one value
+    decision_model_name: str = "clef"                      # the "model" field of a Clef request
 
     # ---------------------------------------------------------------- Cloudflare API
     # Calls go through the official SDKs: the OpenAI SDK for the page reader (Workers AI OpenAI-compatible
@@ -63,13 +65,14 @@ class Settings:
     # each table row with up to 10 properties gave 39 of 40 right; 20 properties in one field left most unanswered.
     max_questions_per_field: int = 10
     max_fields_per_request: int = 12
+    value_reader_parallel: int = 4                        # Clairic requests of one page at the same time
     # Clairic rejects big images: 4 MiB for each image (Cloudflare model page), and "image dimensions are too large"
     # for an A3 page at 300 dpi (3508 x 4963 px). An A4 page at 300 dpi (2480 x 3508 px) works, so a page with a
     # longer side gets a smaller copy for Clairic only.
     value_reader_max_image_bytes: int = 4 * 1024 * 1024
     value_reader_max_side_px: int = 3508
-    value_reader_dpi_step: float = 0.8                    # each smaller copy is rendered at 80% of the last dpi
-    value_reader_min_dpi: int = 100                       # never smaller than this
+    value_reader_scale_step: float = 0.8                  # each smaller copy is 80% of the last one
+    value_reader_min_scale: float = 0.33                  # never smaller than this share of the page image
     question_context_chars: int = 80                       # text kept on each side of a value
     question_label_chars: int = 70
     question_header_chars: int = 40
@@ -91,18 +94,37 @@ class Settings:
     ocr_recognition_model: str = "PP-OCRv5_mobile_rec"
     ocr_page_orientation_model: str = "PP-LCNet_x1_0_doc_ori"
     ocr_line_orientation_model: str = "PP-LCNet_x1_0_textline_ori"
-    ocr_page_orientation: bool = True                      # finds pages turned 90, 180 or 270 degrees
     ocr_line_orientation: bool = True
     ocr_device: str = "cpu"
     ocr_det_max_side: int = 1920
     ocr_det_limit_type: str = "max"
-    ocr_min_confidence: float = 0.90
+    ocr_min_confidence: float = 0.90                       # for words of letters
+    ocr_number_min_confidence: float = 0.80                # for numbers: a lost number matters more than a false alarm
+    ocr_number_min_digits: int = 2                         # each occurrence of a number this long is counted
+    ocr_number_near_min_digits: int = 4                    # from this length, an OCR number can be 'near' a page-text number
+    ocr_number_near_digits: int = 2                        # near: the same length and at most this many digits different
+    ocr_processes: int = 2                                 # PaddleOCR processes; each uses 2.2 to 3.3 GB of memory
+    coverage_max_regions: int = 12                         # more missing areas than this on a page are merged into strips
+    coverage_reread_parallel: int = 4                      # areas of one page that are read again at the same time
     ocr_min_word_length: int = 3
     ocr_similar_word: float = 0.80                         # an OCR word this similar to a page-text word is present
     ocr_line_share: float = 0.5                            # letter words count only when this share of the line is missing
     ocr_merged_word_min: int = 6                           # from this length, a word inside merged text is present
     ocr_number_in_run_min: int = 5                         # from this length, a number inside a longer digit run is present
     ocr_box_margin_px: int = 24
+
+    # ---------------------------------------------------------------- decision step (rules, then Clef)
+    # Measured on 17 real differences: at 0.70, Clef decided 14 for the verified value, 2 not decided, 0 clearly wrong.
+    decision_min_probability: float = 0.70                 # both answers (options in two orders) must reach this
+    decision_parallel: int = 6                             # decisions of one page at the same time
+    decision_crop_margin_px: int = 30
+    decision_crop_scale: float = 2.0                       # the crop of the value is enlarged for Clef
+    decision_state: str = "A line cut from a scanned page."
+    decision_question: str = "Which value is printed in the image?"
+    decision_option: str = "The image shows {value}"
+    decision_unreadable: str = "The digits cannot be read with certainty, or none of these values is in the image"
+    repeated_value_min_digits: int = 7                     # numbers this long are compared across the document
+    repeated_value_min_count: int = 3                      # a reading in this many places wins over one that is in one place
 
     # ---------------------------------------------------------------- code checks and page check
     amount_tolerance: float = 0.005                        # rupees
@@ -115,7 +137,7 @@ class Settings:
     probe_image_size: tuple[int, int] = (850, 1100)      # blank page-shaped image for the Clairic probe
 
     # ---------------------------------------------------------------- run
-    workers: int = 6
+    workers: int = 12                                      # pages in work at the same time
     runs_dir: str = "runs"                                 # `extract` writes to <repo>/runs/<file name>
     extract_retry_passes: int = 1                          # `extract` reads failed pages again this many times
     lock_file: str = ".run.lock"                           # one run at a time in an output folder
@@ -126,6 +148,7 @@ class Settings:
 PRICES: dict[str, list[tuple[str, float, float]]] = {
     "@cf/qwen/qwen3.8-27b": [("2026-01-01", 0.45, 3.20)],
     "@cf/cloudflare/clairic": [("2026-01-01", 0.10, 0.0), ("2026-12-01", 0.24, 0.0)],
+    "@cf/cloudflare/clef": [("2026-01-01", 0.24, 0.0)],
 }
 
 

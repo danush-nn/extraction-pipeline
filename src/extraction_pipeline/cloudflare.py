@@ -8,6 +8,10 @@ in a model ID (SDK 5.10.0), and Cloudflare answers that path with "No route for 
 therefore uses the SDK's documented low-level `client.post()` on the model-run path, which keeps the SDK's
 authentication, timeout and retries.
 
+The page reader's reply is streamed. A long reply that is not streamed gets a time-out from Cloudflare
+(error 408) while the model still writes; a streamed reply does not. A stream that ends without a finish
+reason is an error, so a cut reply is never used as a complete page.
+
 Both SDKs retry timeouts (408), rate limits (429) and server errors (5xx) with backoff, up to
 Settings.retries, and stop each attempt after Settings.request_timeout_s. A refusal because the free
 daily allocation is used up becomes QuotaExceeded, so a run stops cleanly instead of failing page by page.
@@ -25,8 +29,6 @@ from typing import NoReturn
 
 import cloudflare
 import openai
-
-from openai.types.chat import ChatCompletion
 
 from .config import Credentials, Settings
 
@@ -76,18 +78,26 @@ class WorkersAI:
 
     def _chat(self, model: str, content: str | list, max_tokens: int, reasoning_effort: str | None) -> Reply:
         t0 = time.time()
+        parts: list[str] = []
+        finish, usage = None, {}
         try:
-            r = self.chat_client.chat.completions.create(
+            stream = self.chat_client.chat.completions.create(
                 model=model, messages=[{"role": "user", "content": content}],
                 temperature=self.s.temperature, max_tokens=max_tokens,
-                reasoning_effort=reasoning_effort or openai.omit)
+                reasoning_effort=reasoning_effort or openai.omit,
+                stream=True, stream_options={"include_usage": True})
+            for chunk in stream:
+                if chunk.choices:
+                    if chunk.choices[0].delta and chunk.choices[0].delta.content:
+                        parts.append(chunk.choices[0].delta.content)
+                    finish = chunk.choices[0].finish_reason or finish
+                if chunk.usage:
+                    usage = chunk.usage.model_dump()
         except openai.APIError as e:
             _raise(e, self.s.quota_error_text)
-        if not isinstance(r, ChatCompletion) or not r.choices:
-            raise WorkersAIError(f"page reader reply has no choices: {str(r)[:300]}")
-        choice = r.choices[0]
-        return Reply(text=choice.message.content or "", finish_reason=choice.finish_reason,
-                     usage=r.usage.model_dump() if r.usage else {}, seconds=round(time.time() - t0, 1))
+        if finish is None:
+            raise WorkersAIError(f"page reader reply ended without a finish reason after {len(''.join(parts))} characters")
+        return Reply(text="".join(parts), finish_reason=finish, usage=usage, seconds=round(time.time() - t0, 1))
 
     def chat(self, model: str, prompt: str, max_tokens: int, reasoning_effort: str | None = None) -> Reply:
         """Text-only chat; used by the readiness check."""
@@ -99,8 +109,15 @@ class WorkersAI:
         return self._chat(model, [{"type": "text", "text": prompt}, image], max_tokens, reasoning_effort)
 
     def run_fields(self, model: str, model_name: str, fields: dict, image_path: str) -> Reply:
-        body = {"model": model_name, "fields": fields,
-                "images": [{"content_type": self.s.image_type, "base64": _b64(image_path)}]}
+        """Clairic: typed fields filled from the image."""
+        return self._run(model, {"model": model_name, "fields": fields}, image_path)
+
+    def run_decision(self, model: str, model_name: str, state: str, questions: dict, image_path: str) -> Reply:
+        """Clef: a probability for each option of each question, from the image and the state text."""
+        return self._run(model, {"model": model_name, "state": state, "questions": questions}, image_path)
+
+    def _run(self, model: str, body: dict, image_path: str) -> Reply:
+        body = dict(body, images=[{"content_type": self.s.image_type, "base64": _b64(image_path)}])
         t0 = time.time()
         try:
             r = self.cf_client.post(self.s.run_path.format(account_id=self.creds.account_id, model=model),
@@ -108,6 +125,6 @@ class WorkersAI:
         except cloudflare.APIError as e:
             _raise(e, self.s.quota_error_text)
         if not isinstance(r, dict) or not r.get("success", False):
-            raise WorkersAIError(f"value reader call failed: {str(r)[:300]}")
+            raise WorkersAIError(f"model run failed: {str(r)[:300]}")
         result = r.get("result") or {}
         return Reply(result=result, usage=result.get("usage") or {}, seconds=round(time.time() - t0, 1))

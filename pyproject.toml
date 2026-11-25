@@ -11,6 +11,7 @@ requires-python = ">=3.11"
 dependencies = [          # plus Poppler (pdftoppm, pdfinfo) on the system
   "openai>=3.59,<4",     # page reader: Workers AI OpenAI-compatible endpoint
   "cloudflare>=5.10,<6", # value reader: Workers AI model-run endpoint via client.post
+  "pillow>=10",          # turn, cut and scale page images
 ]
 
 [project.optional-dependencies]

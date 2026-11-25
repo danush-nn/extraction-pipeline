@@ -1,9 +1,11 @@
-"""PDF pages to images, with Poppler (pdfinfo, pdftoppm)."""
+"""PDF pages to images with Poppler (pdfinfo, pdftoppm); turning, cutting and scaling of page images with Pillow."""
 from __future__ import annotations
 
 import os
 import re
 import subprocess
+
+from PIL import Image
 
 
 class UnreadablePdf(ValueError):
@@ -34,14 +36,37 @@ def dpi_for_max_side(page_px: tuple[int, int], dpi: int, max_side: int) -> int:
     return dpi if longest <= max_side else int(dpi * max_side / longest)
 
 
-def render_png(pdf: str, page: int, dpi: int, out_base: str, crop: tuple[int, int, int, int] | None = None) -> str:
-    """Grayscale PNG of one page. crop = (x, y, width, height) in pixels at this dpi."""
-    cmd = ["pdftoppm", "-f", str(page), "-l", str(page), "-r", str(dpi), "-gray", "-png", "-singlefile"]
-    if crop:
-        x, y, w, h = crop
-        cmd += ["-x", str(x), "-y", str(y), "-W", str(w), "-H", str(h)]
-    subprocess.run(cmd + [pdf, out_base], check=True)
+def render_png(pdf: str, page: int, dpi: int, out_base: str) -> str:
+    """Grayscale PNG of one page."""
+    subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", str(dpi), "-gray", "-png", "-singlefile", pdf, out_base],
+                   check=True)
     return out_base + ".png"
+
+
+def image_size(png: str) -> tuple[int, int]:
+    with Image.open(png) as im:
+        return im.size
+
+
+def rotate_png(png: str, angle: int, out: str) -> str:
+    """Turn the image counter-clockwise by angle degrees (90, 180 or 270)."""
+    with Image.open(png) as im:
+        im.rotate(angle, expand=True).save(out)
+    return out
+
+
+def crop_png(png: str, box: tuple[int, int, int, int], out: str) -> str:
+    """Cut (x, y, width, height) out of the image."""
+    x, y, w, h = box
+    with Image.open(png) as im:
+        im.crop((x, y, x + w, y + h)).save(out)
+    return out
+
+
+def scale_png(png: str, scale: float, out: str) -> str:
+    with Image.open(png) as im:
+        im.resize((max(1, int(im.width * scale)), max(1, int(im.height * scale)))).save(out)
+    return out
 
 
 def ink_share(pdf: str, page: int, work_dir: str, dpi: int, dark_below: int) -> float:
