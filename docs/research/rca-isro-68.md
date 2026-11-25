@@ -1,7 +1,5 @@
 # Root cause analysis: ISRO 68-page test run (25 November 2026)
 
-Written in ASD-STE100.
-
 ## 1. Result
 
 1. The pipeline read 68 pages. 65 pages had text. 3 pages were blank. 0 pages failed.
@@ -11,23 +9,23 @@ Written in ASD-STE100.
 
 | Goal | Result | Goal met |
 |---|---|---|
-| All accepted values are correct | At least 5 accepted values are wrong | No |
+| All accepted values are correct | 5 accepted values differ from the verified text: 3 are probably wrong, 2 are not settled | No |
 | No lost data | 46 values are not in the output. The OCR check flagged only 2 of them. | No |
 | No failed pages | 0 pages failed | Yes |
 
-## 2. Wrong accepted values (checked on the scan)
+## 2. Accepted values that differ from the verified text
 
-| Original page | Accepted value (Qwen = Clairic) | PaddleOCR | Scan | Result |
-|---|---|---|---|---|
-| 27 | Fax 080 2**6**084155 | 2**6**084155 | 080 2**5**084155 | Wrong |
-| 469 | Fax 080 25259**08**0 | 25259**08**0 | 080 25259**06**0 | Wrong |
-| 447 | Date **01**-11-2015 | **00**-11-2015 | **06**-11-2015 | Wrong |
-| 156 | Phone 227**9**651 | 227**9**651 | 227**3**651 | Wrong |
-| 512 | Phone and fax 248184**8**0 | 248184**8**0 | 248184**6**0 | Wrong |
-| 718 | 136 29 32 269.00 | 136.2932.269.00 | 136 29 32 269.00 | Correct. The verified text does not have it. |
-| 446 | PAN AAACU1415Q | Not readable | Not readable | Not known |
+| Original page | Accepted value (Qwen = Clairic) | PaddleOCR | Verified text | Later evidence | Result |
+|---|---|---|---|---|---|
+| 27 | Fax 080 2**6**084155 | 2**6**084155 | 2**5**084155 | The same fax number is 25084155 in 4 other places (pages 3, 5, 12). A 600 dpi crop gave 25084153 (Qwen) and 25084155 (Clairic). | Probably wrong |
+| 447 | Date **01**-11-2015 | **00**-11-2015 | **06**-11-2015 | A 600 dpi crop gave 06-11-2015 (Qwen). | Probably wrong |
+| 156 | Phone 227**9**651 | 227**9**651 | 227**3**651 | A 600 dpi crop gave 2273651 (Qwen). | Probably wrong |
+| 469 | Fax 080 25259**08**0 | 25259**08**0 | 25259**06**0 | Two 600 dpi crop readings by Qwen and one by Clairic gave 25259080. | Not settled |
+| 512 | Phone and fax 24**8**184**8**0 | 24**8**184**8**0 | 24**6**184**6**0 | Two 600 dpi crop readings by Qwen gave 24818480. Qwen's page text has the two forms. | Not settled |
+| 718 | 136 29 32 269.00 | 136.2932.269.00 | not in the verified text | The scan shows 136 29 32 269.00. | Correct |
+| 446 | PAN AAACU1415Q | Not readable | `[illegible]` | None | Not known |
 
-On the scan at 450 dpi, all these digits are clear. At 300 dpi, they are not clear.
+The print of these values is degraded. A larger image does not make each digit clear: for pages 469 and 512, all machine readings agree and they differ from the verified text. A person must settle these two values.
 
 ## 3. Root causes
 
@@ -38,8 +36,9 @@ On the scan at 450 dpi, all these digits are clear. At 300 dpi, they are not cle
 3. Qwen, Clairic and PaddleOCR read the same image. In 4 of the 5 cases, all three readers gave the same wrong digit.
 4. The pipeline accepts a value when Qwen and Clairic agree. This is safe only when the readers make different errors. Here, the readers made the same error.
 5. The code checks do not examine phone numbers, fax numbers or possible dates. Thus, no check stopped these values.
+6. Clairic gets each page as a small image (1,551 image tokens for each page, at 150 and at 300 dpi). It cannot read small print on a full page, but it gives an answer.
 
-Result: the pipeline accepted wrong values.
+Result: the pipeline accepted values that are probably wrong.
 
 ### Cause 2: The pipeline cut a turned page across its columns
 
@@ -93,16 +92,12 @@ These factors make the numbers worse. They do not show errors in the pipeline.
 2. 85 lost values that are in the output in a different format. They are possibly correct.
 3. The OCR reading of each page. This run started before the pipeline kept the OCR files.
 
-## 7. Recommended actions (not done)
+## 7. Later tests and the plan
 
-| Cause | Action | Test |
-|---|---|---|
-| 1 | Cut each phone number, fax number, code, date and amount from the page at 600 dpi, at the position that PaddleOCR found. Send the cut image to Qwen and Clairic. Accept the value only when these readings agree. | The 5 wrong values become flags or correct values |
-| 2 | Turn a turned page upright before Qwen reads it | Original page 717 gives one table with 13 columns and 21 rows |
-| 3 | Count each occurrence of a number. Use a lower OCR confidence limit for numbers. | The pipeline flags the lost values on page 717 and in the TDS certificates |
-| 4 | Compare the table shape from Qwen with the line layout from PaddleOCR. Flag a table when the rows or columns are different. | The broken table on page 717 gets a flag |
-| Factors | Accept the same digits in a different format as a match. Do not count stamps and footers in the accuracy score. | `accepted_not_in_truth` shows only real differences |
+Tests on 25 November 2026, after this analysis:
 
-After these actions:
-1. Run the same 68 pages again.
-2. Examine each remaining accepted difference on the scan. Do not use a sample.
+1. A 600 dpi crop changed Qwen's reading in 3 of 5 cases. It did not make each reading correct. Clairic gave no answer for 3 of 5 small crops.
+2. The upright page 717 also got a time-out as one request that was not streamed. With a streamed reply, Qwen read it in 131 seconds: one table of 13 columns, and 340 of 363 verified numbers (the run: 235).
+3. A full sort of the 413 flags by cause shows that 14 are cases where Clairic was right and Qwen was wrong.
+
+The causes, the test results and the actions are in `docs/plan-accuracy-speed.md`.
