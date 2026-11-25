@@ -15,6 +15,10 @@ import unicodedata
 from dataclasses import dataclass
 
 from .config import Settings
+from .tokens import POLARITY
+
+# single words that change legal meaning: always reported when missing, even alone in a line
+MEANING_WORDS = {p for p in POLARITY if " " not in p}
 
 WORD = re.compile(r"[0-9a-zऀ-ॿಀ-೿]+")
 
@@ -38,35 +42,55 @@ def _joined(text: str) -> str:
     return "".join(words(text))
 
 
-def missing_words(lines: list[OcrLine], page_text: str, min_len: int, min_conf: float,
-                  similar: float = 0.8) -> list[tuple[str, OcrLine]]:
-    """OCR words (confident, long enough) that the page reader's text does not contain, with their line.
+def _digit_runs(text: str) -> list[str]:
+    """Numbers with their separators removed: "29,66,34,374" and "29.663437" both give one run of digits."""
+    return [re.sub(r"\D", "", m) for m in re.findall(r"\d[\d,. ]*\d|\d", text or "")]
 
-    A word with digits must match exactly, or appear inside the joined page text when it also has letters
-    ("2lakhs" for "2 Lakhs"). A word of letters only also counts as present when the page text has a word
-    with at least `similar` similarity, because OCR misspells ("faclity" for "facility"), or, from 6 letters,
-    when it is inside the joined page text (OCR merges words). Short words such as "not" never match inside
-    a longer word."""
+
+def missing_words(lines: list[OcrLine], page_text: str, s: Settings) -> list[tuple[str, OcrLine]]:
+    """OCR words that the page reader's text does not contain, with their line. Built to find real loss,
+    not OCR spelling noise (thresholds in Settings, ocr_*):
+
+    - a number must be in the page text, or inside one of its digit runs when it is long enough
+      (separators differ: "29.663437" against "29,66,34,37");
+    - a word with digits and letters ("30hrs", "75mm") counts by its numbers only;
+    - a word of letters counts as present when the page text has it, has a similar word (OCR misspells
+      "with" as "wlth"), or, when long enough, has it inside the joined text (OCR merges words);
+      short words such as "not" never match inside a longer word;
+    - letter words are reported only when enough of their line is missing: a dropped line loses most
+      of its words, a misread word is one alone;
+    - words that change legal meaning ("not", "except", "shall", ...) are always reported when missing.
+    """
     have = collections.Counter(words(page_text))
     vocab = [w for w in have if not any(ch.isdigit() for ch in w)]
+    numbers = collections.Counter(n for w in have for n in re.findall(r"\d+", w) for _ in range(have[w]))
+    runs = _digit_runs(page_text)
     joined = _joined(page_text)
+
+    def number_present(n: str) -> bool:
+        return numbers[n] > 0 or (len(n) >= s.ocr_number_in_run_min and any(n in r for r in runs))
+
     out = []
     for line in lines:
-        if line.score < min_conf:
+        if line.score < s.ocr_min_confidence:
             continue
-        for w in words(line.text):
-            if len(w) < min_len:
-                continue
+        ws = [w for w in words(line.text) if len(w) >= s.ocr_min_word_length]
+        letter_missing, always = [], []
+        for w in ws:
             if have[w] > 0:
                 have[w] -= 1
                 continue
-            digits = any(ch.isdigit() for ch in w)
-            if digits:
-                if not w.isdigit() and w in joined:
-                    continue
-            elif (len(w) >= 6 and w in joined) or difflib.get_close_matches(w, vocab, n=1, cutoff=similar):
-                continue
-            out.append((w, line))
+            if any(ch.isdigit() for ch in w):
+                if not all(number_present(n) for n in re.findall(r"\d+", w)):
+                    always.append(w)
+            elif w in MEANING_WORDS:
+                always.append(w)
+            elif not ((len(w) >= s.ocr_merged_word_min and w in joined)
+                      or difflib.get_close_matches(w, vocab, n=1, cutoff=s.ocr_similar_word)):
+                letter_missing.append(w)
+        out += [(w, line) for w in always]
+        if letter_missing and len(letter_missing) >= max(2, s.ocr_line_share * len(ws)):
+            out += [(w, line) for w in letter_missing]
     return out
 
 
@@ -112,10 +136,14 @@ class PaddleLines:
         except ImportError as e:
             raise CoverageUnavailable("paddleocr is not installed: pip install '.[ocr]' (see docs/setup.md)") from e
         self.ocr = PaddleOCR(use_doc_orientation_classify=settings.ocr_page_orientation, use_doc_unwarping=False,
-                             use_textline_orientation=True, device="cpu", enable_mkldnn=False,
+                             use_textline_orientation=settings.ocr_line_orientation, device=settings.ocr_device,
+                             enable_mkldnn=False,
+                             doc_orientation_classify_model_name=settings.ocr_page_orientation_model,
+                             textline_orientation_model_name=settings.ocr_line_orientation_model,
                              text_detection_model_name=settings.ocr_detection_model,
                              text_recognition_model_name=settings.ocr_recognition_model,
-                             text_det_limit_side_len=settings.ocr_det_max_side, text_det_limit_type="max")
+                             text_det_limit_side_len=settings.ocr_det_max_side,
+                             text_det_limit_type=settings.ocr_det_limit_type)
 
     def lines(self, png_path: str, size: tuple[int, int]) -> tuple[list[OcrLine], int | None]:
         """Text lines with boxes on the original page (size = page W, H in pixels), and the page angle found."""

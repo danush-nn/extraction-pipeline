@@ -35,7 +35,7 @@ Containers and R2 are not in these totals; R2 stays inside its free tier for the
 - Instance types: up to `standard-4` (4 vCPU, 12 GiB memory, 20 GB disk). The documentation says that the limits are defaults and can be increased. GPUs are not mentioned.
 - Price on Workers Paid: $0.000020 for each vCPU-second, $0.0000025 for each GiB-second, $0.00000007 for each GB-second of disk. Included each month: 375 vCPU-minutes, 25 GiB-hours of memory, 200 GB-hours of disk.
 - Containers are not available on the free plan.
-- Risk: in the earlier test kit, PaddleOCR's full-page detector needed about 11 GB of memory for one 300 dpi page on CPU. This pipeline limits detection to 1920 pixels on the longest side (`ocr_det_max_side`). Measure the memory on this Mac before you choose the instance type.
+- PaddleOCR memory, measured on a MacBook (M3 Pro, 18 GB): the small PP-OCRv5 models that the pipeline uses peak at 2.2 to 3.3 GB and take 10 to 22 seconds a page. The large server models peaked at 10.3 GB and took about 100 seconds a page, so they are not used. A `standard-2` container (6 GiB) or larger is enough.
 
 ## Local install (macOS)
 
@@ -45,7 +45,7 @@ Requirements: Python 3.11 or later, Poppler (`pdftoppm`, `pdfinfo`).
 brew install poppler python@3.11
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e .              # core: standard library only
-pip install -e '.[ocr]'       # adds PaddleOCR for the coverage check (paddlepaddle 3.3.1 is 104.5 MB; models download on first use)
+pip install -e '.[ocr]'       # adds PaddleOCR for the coverage check: about 1 GB installed; about 30 MB of models download on first use
 ```
 
 Credentials: copy `.env.example` to `.env` and fill it in, or point `CF_ACCOUNT_FILE` and `CF_TOKEN_FILE` at files outside the repository. Never commit them.
@@ -59,7 +59,9 @@ extraction-pipeline run FILE.pdf --out runs/FILE --resume  # read the pages that
 extraction-pipeline score runs/FILE --truth VERIFIED_PAGES_DIR
 ```
 
-Options: `--no-coverage` skips PaddleOCR, `--no-values` skips Clairic, `--workers N` sets the number of pages read in parallel (default 6). Every other setting is in `src/extraction_pipeline/config.py`.
+Options: `--no-coverage` skips PaddleOCR, `--no-values` skips Clairic, `--workers N` sets the number of pages read in parallel (default 6).
+
+Every model name, prompt, endpoint, limit and threshold is in `src/extraction_pipeline/config.py` (`Settings` and `PRICES`). No other module holds such a value: each receives the `Settings` object. A unit test fails if a model name or endpoint appears as a value anywhere else.
 
 ## Verification checklist
 

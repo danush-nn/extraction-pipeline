@@ -64,7 +64,32 @@ Qwen and Mistral each wrote out 20 pages with different content: court cover, te
 - Mistral as a second full-page reader caught 1 of Qwen's 5 gaps. It read both doubtful values the same as Qwen. About 60 of the 74 differences were Mistral errors, or page stamps that the two models put in different block types.
 - Qwen cost: on average 8,826 input and 1,372 output tokens for each page, about $0.0084 and about 800 Neurons (median; 411 to 1,035). Time: median 62 seconds, up to 373 seconds on a dense page.
 
-## 5. Validation record
+## 5. Coverage check with PaddleOCR
+
+PP-OCRv5 was run on 11 of the 20 pages, and its words were compared with Qwen's saved transcription of the same pages. No Cloudflare calls were needed.
+
+| | Server models | Small (mobile) models + page orientation |
+|---|---|---|
+| Peak memory | 10.3 GB | 2.2 to 3.3 GB |
+| Time for each page | about 100 s | 11 to 22 s |
+| Turned pages (191, 535) | not read | read, angle 270 found |
+
+Flags on the 11 pages, small models:
+
+| Rule | Words flagged |
+|---|---|
+| Exact word match | 53, nearly all OCR misspellings ("wlth", "thls", "faclity") |
+| Final rules (numbers exact; words only when most of their line is missing; "not", "except", "shall" always) | **3** |
+
+The 3 flags:
+
+| Page | Flagged | What it is |
+|---|---|---|
+| 191 | 562 | The handwritten folio on the scan. Qwen wrote "395": a real Qwen error. |
+| 14 | 290 | A number at the foot of the page, OCR score 0.99. It is in neither Qwen's text nor the verified transcription. |
+| 405 | 201 | The table line cuts "2016-17". |
+
+## 6. Validation record
 
 - All numbers in this file come from run outputs in `study/clairic-kit-check/` and `study/extraction-pipeline/test-run-20/` in the Nyayanidhi workspace. Those folders are not in this repository, because they hold client text.
 - The 91 gold values were checked against the verified transcription by script: 91 of 91 match.

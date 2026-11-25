@@ -8,7 +8,7 @@ All code is in `src/extraction_pipeline/`. Each stage is one module, and the sta
 
 | Module | Stage | What it does |
 |---|---|---|
-| `config.py` | – | Every setting (models, dpi, limits, thresholds, page-label pattern), listed prices, credentials from the environment |
+| `config.py` | – | The only place for model names, prompts, question wording, endpoints, limits, thresholds and prices. Every module receives `Settings` from here; a unit test checks that no model name or endpoint is written anywhere else. |
 | `cloudflare.py` | – | Workers AI client: OpenAI-compatible chat for the page reader, model run for Clairic. Retries on server errors; stops at once on a quota error. |
 | `render.py` | 1 | Page count, page size, 300 dpi grayscale PNG (pdftoppm), crops, ink share for blank pages |
 | `readers/page_reader.py` | 2 | Qwen prompt, reply parsing (a reply that only lacks its closing brackets is closed), cut-off detection |

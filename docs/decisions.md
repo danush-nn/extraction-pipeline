@@ -16,3 +16,6 @@ All decisions were made on 25 November 2026 unless a date is given.
 | 10 | Clairic questions are grouped into object fields of up to 20 properties. | Clairic bills about one image pass for each top-level field. On one page, 40 values cost 68,926 tokens as 40 text fields and 8,853 tokens as 4 object fields. |
 | 11 | Pages are rendered at 300 dpi. | Clairic resizes every image to the same token count, but 300 dpi gave 39 of 40 against 38 of 40 at 150 dpi on the hardest table. |
 | 12 | Client documents and extracted text are never committed. | Confidential court records. |
+| 13 | The coverage check uses the small PP-OCRv5 models with page-orientation detection. | Measured on the MacBook: 2.2 to 3.3 GB and 10 to 22 s a page, against 10.3 GB and about 100 s for the server models. Turned pages are read correctly. |
+| 14 | The coverage check reports numbers exactly, words only when most of their line is missing, and meaning words ("not", "except", "shall") always. | On 11 pages, exact word matching gave 53 false alarms from OCR misspellings; these rules give 3 flags, each a real finding or a cut digit. |
+| 15 | Every model name and fixed value lives in `config.py`. | One place to change the pipeline; a unit test guards it. |

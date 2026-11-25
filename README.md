@@ -18,8 +18,8 @@ A value is accepted only when two different model families agree and the checks 
 
 | Part | State |
 |---|---|
-| Steps 1 to 6, amount and word, PAN and TAN, and date checks, page-number check, cut-off reply check | built, 23 unit tests |
-| Coverage check (PaddleOCR) | built; runs after `pip install -e '.[ocr]'` |
+| Steps 1 to 6, amount and word, PAN and TAN, and date checks, page-number check, cut-off reply check | built, 30 unit tests |
+| Coverage check (PaddleOCR) | built and tested on 11 pages: 3 flags, one a real Qwen error |
 | Zoom on a difference, third vote, totals, repeated values | not built; differences are flagged |
 | Full test on 20 pages | waits for the Cloudflare Workers Paid plan |
 | Running on Cloudflare (Containers, R2, Worker) | not built; see `docs/setup.md` |
@@ -47,7 +47,7 @@ Tests: `python -m unittest discover -s tests`.
 
 ```
 src/extraction_pipeline/
-  config.py          settings, prices, credentials
+  config.py          every model name, prompt and value; prices; credentials
   cloudflare.py      Workers AI client
   render.py          pages to images, blank pages
   readers/

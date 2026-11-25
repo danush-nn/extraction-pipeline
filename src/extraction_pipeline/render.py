@@ -31,8 +31,8 @@ def render_png(pdf: str, page: int, dpi: int, out_base: str, crop: tuple[int, in
     return out_base + ".png"
 
 
-def ink_share(pdf: str, page: int, work_dir: str, dpi: int = 30) -> float:
-    """Share of dark pixels on a small grayscale render. Used to find blank pages."""
+def ink_share(pdf: str, page: int, work_dir: str, dpi: int, dark_below: int) -> float:
+    """Share of pixels darker than dark_below on a small grayscale render at dpi. Used to find blank pages."""
     base = os.path.join(work_dir, f"ink_{page:05d}")
     subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", str(dpi), "-gray", "-singlefile", pdf, base], check=True)
     data = open(base + ".pgm", "rb").read()
@@ -51,4 +51,4 @@ def ink_share(pdf: str, page: int, work_dir: str, dpi: int = 30) -> float:
         parts.append(data[pos:end])
         pos = end
     pixels = data[pos + 1:]
-    return sum(1 for b in pixels if b < 128) / max(1, len(pixels))
+    return sum(1 for b in pixels if b < dark_below) / max(1, len(pixels))

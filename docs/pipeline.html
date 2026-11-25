@@ -162,9 +162,9 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 <tr><td><code>pdftoppm</code> (Poppler)</td><td>our machine</td><td>Makes a 300 dpi image of each page</td><td>none</td><td>installed, used</td></tr>
 <tr><td><b>Qwen3.8-27B</b> <code>@cf/qwen/qwen3.8-27b</code></td><td>Cloudflare</td><td>Writes out the whole page: headings, text, every table row</td><td>about $0.008 (measured on 17 pages)</td><td>tested</td></tr>
 <tr><td><b>Clairic</b> <code>@cf/cloudflare/clairic</code></td><td>Cloudflare</td><td>Reads every number, date and amount again, from the image</td><td>about $0.002</td><td>built; tested on 91 values; the full run waits for Workers Paid</td></tr>
-<tr><td><b>PaddleOCR</b> (PP-OCRv5 text detection and recognition)</td><td>our machine</td><td>Lists every word on the page and where it is, so the code can find text that Qwen left out</td><td>none</td><td class="amber">built; runs after the install</td></tr>
+<tr><td><b>PaddleOCR</b> (small PP-OCRv5 models, with page orientation)</td><td>our machine</td><td>Lists every word on the page and where it is, so the code can find text that Qwen left out. Measured: 2.2 to 3.3 GB of memory, 11 to 22 s a page. On 11 pages it flagged 3 words, and one was a real Qwen error (a folio "562" written as "395").</td><td>none</td><td>installed and tested</td></tr>
 <tr><td>Third model</td><td>Cloudflare</td><td>Breaks a tie between Qwen and Clairic on a zoomed spot</td><td>small; only for differences</td><td class="amber">to choose by test</td></tr>
-<tr><td>Python code</td><td>our machine</td><td>Makes the questions, compares the readings, runs the checks, writes the output</td><td>none</td><td>built, 23 unit tests</td></tr>
+<tr><td>Python code</td><td>our machine</td><td>Makes the questions, compares the readings, runs the checks, writes the output. Every model name and value is in <code>config.py</code>.</td><td>none</td><td>built, 30 unit tests</td></tr>
 </tbody></table></div>
 <p class="key">Total: about $0.01 for each page. Clairic's price increases from $0.10 to $0.24 for each 1 million input tokens on 1 December 2026.</p>
 </section>
@@ -245,7 +245,7 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 <h2>Build order</h2>
 <ol>
   <li><b>Done:</b> steps 1 to 6 and step 9 (amounts in figures and words, dates, PAN and TAN), the page check and the cut-off reply check are in the code, with unit tests.</li>
-  <li><b>Install PaddleOCR</b> so that step 3 runs.</li>
+  <li><b>Done:</b> PaddleOCR installed and measured (small models: 2.2 to 3.3 GB, 11 to 22 s a page; 3 flags on 11 pages).</li>
   <li><b>Test on the same 20 ISRO pages.</b> Report: values accepted, values flagged, wrong values accepted, words lost.</li>
   <li><b>Zoom, third vote, totals and repeated values</b> (steps 7, 8 and the rest of 9). Choose the third model by test.</li>
   <li><b>Gold set</b> of about 60 pages, and the proof run.</li>
@@ -284,8 +284,7 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 <h2>Decisions for you</h2>
 <ol>
   <li>Turn on the Cloudflare Workers Paid plan ($5 a month plus use; see <a href="#cloudflare">Cloudflare setup and cost</a>). The tests cannot run without it.</li>
-  <li>Approve the PaddleOCR install on this machine (free, runs locally).</li>
-  <li>Must the app show where on the page each value came from? If yes, PaddleOCR's word positions give it.</li>
+    <li>Must the app show where on the page each value came from? If yes, PaddleOCR's word positions give it.</li>
 </ol>
 </section>
 

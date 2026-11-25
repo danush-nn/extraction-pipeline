@@ -48,8 +48,7 @@ Rebuild the page and the figure after a change: `python3 -I docs/tools/gen_pipel
 | # | Question | Who decides | When |
 |---|---|---|---|
 | 1 | Turn on Workers Paid so that the 20-page test can run | Danush | before the test |
-| 2 | Approve the PaddleOCR download (`paddlepaddle` 3.3.1 is 104.5 MB; model files: size to report before download) | Danush | before the test |
-| 3 | Must the app show where on the page each value came from? PaddleOCR word positions can give it. | Danush | before the review screen |
-| 4 | Which Cloudflare model is the third vote (step 8)? | test | after the 20-page test |
-| 5 | Settle "clause 1.3" (PDF page 470) and "13.1" (PDF page 535) on the scan: the verified transcription has "1,3" and "III.1." | person with the scan | with the gold set |
-| 6 | Which 60 pages form the gold set, and who types them | Danush | before the proof run |
+| 2 | Must the app show where on the page each value came from? PaddleOCR word positions can give it. | Danush | before the review screen |
+| 3 | Which Cloudflare model is the third vote (step 8)? | test | after the 20-page test |
+| 4 | Settle "clause 1.3" (PDF page 470) and "13.1" (PDF page 535) on the scan: the verified transcription has "1,3" and "III.1." | person with the scan | with the gold set |
+| 5 | Which 60 pages form the gold set, and who types them | Danush | before the proof run |

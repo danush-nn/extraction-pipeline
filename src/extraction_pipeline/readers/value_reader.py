@@ -23,7 +23,7 @@ def answer(client: WorkersAI, settings: Settings, png_path: str, groups: list[Fi
     n = settings.max_fields_per_request
     for i in range(0, len(groups), n):
         batch = groups[i:i + n]
-        reply = client.run_fields(settings.value_reader_model, build_fields(batch), png_path)
+        reply = client.run_fields(settings.value_reader_model, settings.value_reader_name, build_fields(batch), png_path)
         tokens += int(reply.usage.get("input_tokens") or 0)
         seconds += reply.seconds
         answers = reply.result.get("answers") or {}

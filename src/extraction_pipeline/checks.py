@@ -1,4 +1,5 @@
 """Code checks that run on the page text. A failed check flags the values involved; it never changes them.
+The PAN, TAN and number-word rules below are fixed definitions; tolerances come from Settings.
 
   - amount in figures = amount in words (Indian numbering: thousand, lakh, crore)
   - PAN and TAN have the right format
@@ -9,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import re
 
+from .config import Settings
 from .models import Finding
 
 UNITS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve thirteen "
@@ -63,13 +65,13 @@ TAN_OK = re.compile(r"^[A-Z]{4}\d{5}[A-Z]$")
 DATE = re.compile(r"(?<![\d.])(\d{1,2})([./-])(\d{1,2})\2(\d{4}|\d{2})(?![\d.])")
 
 
-def amount_checks(page: int, text: str) -> list[tuple[Finding, str]]:
+def amount_checks(page: int, text: str, tolerance: float) -> list[tuple[Finding, str]]:
     """(finding, figure digits) for each amount written in figures and in words that do not match."""
     out = []
     for m in AMOUNT.finditer(text):
         figure = float(m.group(1).replace(",", ""))
         words = words_to_amount(m.group(2))
-        if words is None or abs(words - figure) < 0.005:
+        if words is None or abs(words - figure) < tolerance:
             continue
         out.append((Finding(page, "amount_words_mismatch",
                             f"figures {m.group(1)} = {figure:,.2f}, words = {words:,.2f}", m.group(0)[:200]),
@@ -86,13 +88,13 @@ def code_format_checks(page: int, text: str) -> list[Finding]:
     return out
 
 
-def date_checks(page: int, text: str) -> list[Finding]:
+def date_checks(page: int, text: str, pivot: int) -> list[Finding]:
     out = []
     for m in DATE.finditer(text):
         d, sep, mth, y = int(m.group(1)), m.group(2), int(m.group(3)), m.group(4)
         if sep == "." and len(y) == 2:      # "2.1.12" is more often a clause number than a date
             continue
-        year = int(y) if len(y) == 4 else (2000 + int(y) if int(y) < 50 else 1900 + int(y))
+        year = int(y) if len(y) == 4 else (2000 + int(y) if int(y) < pivot else 1900 + int(y))
         try:
             dt.date(year, mth, d)
         except ValueError:
@@ -100,8 +102,8 @@ def date_checks(page: int, text: str) -> list[Finding]:
     return out
 
 
-def run_checks(page: int, text: str) -> tuple[list[Finding], set[str]]:
+def run_checks(page: int, text: str, s: Settings) -> tuple[list[Finding], set[str]]:
     """All findings for a page, and the digit strings of amounts whose words do not match."""
-    amounts = amount_checks(page, text)
-    findings = [f for f, _ in amounts] + code_format_checks(page, text) + date_checks(page, text)
+    amounts = amount_checks(page, text, s.amount_tolerance)
+    findings = [f for f, _ in amounts] + code_format_checks(page, text) + date_checks(page, text, s.two_digit_year_pivot)
     return findings, {d for _, d in amounts}

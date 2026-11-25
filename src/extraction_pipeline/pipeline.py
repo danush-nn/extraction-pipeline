@@ -50,7 +50,7 @@ def _read_page(ctx: Context, page: int, png: str, r: PageResult) -> list | None:
     s = ctx.settings
     blocks, reply = page_reader.read(ctx.client, s, png)
     r.usage.add(_usage_from(reply))
-    if blocks is not None and not page_reader.cut_off(reply):
+    if blocks is not None and not page_reader.cut_off(reply, s):
         return blocks
     r.notes.append("page reader reply was cut off or not valid JSON; page read again in two halves")
     W, H = render.page_size_px(ctx.pdf, page, s.dpi)
@@ -60,7 +60,7 @@ def _read_page(ctx: Context, page: int, png: str, r: PageResult) -> list | None:
         part_png = render.render_png(ctx.pdf, page, s.dpi, os.path.join(ctx.work_dir, f"p{page:05d}_{name}"), crop)
         b, rep = page_reader.read(ctx.client, s, part_png, part=True)
         r.usage.add(_usage_from(rep))
-        if b is None or page_reader.cut_off(rep):
+        if b is None or page_reader.cut_off(rep, s):
             r.notes.append(f"{name} half could not be read completely")
             return None
         parts += [dict(x, part=name) for x in b if isinstance(x, dict)]
@@ -74,8 +74,7 @@ def _coverage(ctx: Context, page: int, png: str, r: PageResult) -> None:
         lines, angle = ctx.ocr.lines(png, size)
     if angle:
         r.notes.append(f"page turned {angle} degrees (found by PaddleOCR)")
-    miss = coverage.missing_words(lines, pagecheck.text_of(r.blocks), s.ocr_min_word_length, s.ocr_min_confidence,
-                                  s.ocr_similar_word)
+    miss = coverage.missing_words(lines, pagecheck.text_of(r.blocks), s)
     if not miss:
         return
     for k, (crop, ws) in enumerate(coverage.regions(miss, s.ocr_box_margin_px, size)):
@@ -94,7 +93,7 @@ def _coverage(ctx: Context, page: int, png: str, r: PageResult) -> None:
 
 
 def _values(ctx: Context, page: int, png: str, r: PageResult) -> None:
-    groups, illegible = questions.make_questions(r.blocks, ctx.settings.max_questions_per_field)
+    groups, illegible = questions.make_questions(r.blocks, ctx.settings)
     for qid, where, span in illegible:
         r.values.append(ValueResult(page, qid, "illegible", where, span, None, "illegible"))
     if not groups:
@@ -108,8 +107,8 @@ def _values(ctx: Context, page: int, png: str, r: PageResult) -> None:
                                         confidence=conf.get(q.id)))
 
 
-def _checks(page: int, r: PageResult) -> None:
-    findings, bad_amounts = checks.run_checks(page, pagecheck.text_of(r.blocks))
+def _checks(ctx: Context, page: int, r: PageResult) -> None:
+    findings, bad_amounts = checks.run_checks(page, pagecheck.text_of(r.blocks), ctx.settings)
     r.findings += findings
     for v in r.values:
         if re.sub(r"\D", "", v.page_reader.split(".")[0]) in bad_amounts and bad_amounts:
@@ -123,7 +122,7 @@ def process_page(ctx: Context, page: int) -> PageResult:
     if ctx.stop.is_set():
         return PageResult(page, "failed", notes=["not read: the run stopped after a Cloudflare quota error"])
     try:
-        share = render.ink_share(ctx.pdf, page, ctx.work_dir)
+        share = render.ink_share(ctx.pdf, page, ctx.work_dir, s.blank_check_dpi, s.blank_pixel_level)
         if share < s.blank_ink_share:
             r.status = "blank"
             r.notes.append(f"blank page (ink share {share:.4f}); logged, not read")
@@ -138,7 +137,7 @@ def process_page(ctx: Context, page: int) -> PageResult:
             _coverage(ctx, page, png, r)
         if ctx.values:
             _values(ctx, page, png, r)
-        _checks(page, r)
+        _checks(ctx, page, r)
         r.label = pagecheck.page_label(r.blocks, s.page_label_pattern)
     except QuotaExceeded as e:
         ctx.stop.set()

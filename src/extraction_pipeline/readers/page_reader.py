@@ -1,4 +1,5 @@
-"""Page reader: Qwen writes out the whole page from the image as JSON blocks."""
+"""Page reader: Qwen writes out the whole page from the image as JSON blocks.
+The model, prompts and output limit come from Settings."""
 from __future__ import annotations
 
 import json
@@ -6,17 +7,7 @@ import json
 from ..cloudflare import Reply, WorkersAI
 from ..config import Settings
 
-PROMPT = """Transcribe this scanned page completely and exactly.
-Return only a JSON object: {"blocks": [ ... ]} with the blocks in reading order. Block forms:
-  {"type": "heading", "text": "..."}
-  {"type": "text", "text": "..."}
-  {"type": "table", "rows": [["cell", "cell", ...], ...]}   every row, header rows included; "" for an empty cell
-  {"type": "mark", "text": "..."}   stamps, signatures, handwriting, page numbers, seals
-Rules: copy every character as printed (digits, ₹, units, punctuation, Hindi or Kannada script). Do not summarise,
-correct, translate, reorder or skip anything. If the page is turned sideways, read it in its own direction.
-Write [illegible] for any part you cannot read. An empty page gives {"blocks": []}."""
-
-PART_PROMPT = PROMPT.replace("this scanned page", "this part of a scanned page")
+CLOSING_TAILS = ("", "}", "]}", '"}]}', '"]]}]}')   # closing brackets tried on a reply that stops early
 
 
 def parse_blocks(text: str | None) -> list | None:
@@ -27,7 +18,7 @@ def parse_blocks(text: str | None) -> list | None:
     s = text[i:].strip()
     if s.endswith("```"):
         s = s[:-3].strip()
-    for tail in ("", "}", "]}", '"}]}', '"]]}]}'):
+    for tail in CLOSING_TAILS:
         try:
             blocks = json.loads(s + tail)["blocks"]
             return blocks if isinstance(blocks, list) else None
@@ -41,11 +32,11 @@ def parse_blocks(text: str | None) -> list | None:
         return None
 
 
-def cut_off(reply: Reply) -> bool:
-    return reply.finish_reason == "length"
+def cut_off(reply: Reply, settings: Settings) -> bool:
+    return reply.finish_reason == settings.cut_off_reason
 
 
-def read(client: WorkersAI, settings: Settings, png_path: str, part: bool = False) -> tuple[list | None, Reply]:
-    reply = client.chat_with_image(settings.page_reader_model, PART_PROMPT if part else PROMPT, png_path,
-                                   settings.max_output_tokens)
+def read(client: WorkersAI, settings: Settings, image_path: str, part: bool = False) -> tuple[list | None, Reply]:
+    prompt = settings.page_part_prompt if part else settings.page_reader_prompt
+    reply = client.chat_with_image(settings.page_reader_model, prompt, image_path, settings.max_output_tokens)
     return parse_blocks(reply.text), reply
