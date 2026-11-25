@@ -4,6 +4,10 @@ For each page: the share of the verified critical tokens (numbers, dates, amount
 the output also has, the share of verified words it has, and the critical tokens the output has that
 the verified text does not. Stamps and page marks are left out of the last count, because verified
 transcriptions often leave them out.
+
+When the run has values.jsonl, every accepted value is also checked: its critical tokens must be in the
+verified page. Each one that is not is listed under accepted_not_in_truth for a person to check on the
+scan (it is a wrong accepted value, or text the verified transcription left out, such as a page stamp).
 """
 from __future__ import annotations
 
@@ -42,8 +46,22 @@ def score(out_dir: str, truth_dir: str) -> dict:
         rows.append(row)
         for k in ("truth_critical", "critical_found", "critical_not_in_truth", "truth_words", "words_found"):
             tot[k] += row[k]
+    truth_tokens = {r["page"]: ctoks(text_of(json.load(open(os.path.join(truth_dir, f"{r['page']:04d}.json"))).get("blocks")))
+                    for r in rows}
+    accepted, not_in_truth = 0, []
+    values = os.path.join(out_dir, "values.jsonl")
+    if os.path.exists(values):
+        for line in open(values):
+            v = json.loads(line)
+            if v["status"] != "accepted" or v["page"] not in truth_tokens:
+                continue
+            accepted += 1
+            if collections.Counter(critical_tokens(v["page_reader"])) - truth_tokens[v["page"]]:
+                not_in_truth.append({"page": v["page"], "value": v["page_reader"], "where": v["where"]})
+    tot["values_accepted"], tot["accepted_not_in_truth"] = accepted, len(not_in_truth)
     pct = lambda a, b: round(100 * a / b, 2) if b else None
     total = dict(tot, pages=len(rows), critical_found_pct=pct(tot["critical_found"], tot["truth_critical"]),
                  words_found_pct=pct(tot["words_found"], tot["truth_words"]))
-    json.dump({"pages": rows, "total": total}, open(os.path.join(out_dir, "score.json"), "w"), ensure_ascii=False, indent=1)
+    json.dump({"pages": rows, "total": total, "accepted_not_in_truth": not_in_truth},
+              open(os.path.join(out_dir, "score.json"), "w"), ensure_ascii=False, indent=1)
     return total

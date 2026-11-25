@@ -202,6 +202,25 @@ class Config(unittest.TestCase):
                 os.environ.pop("EP_TEST_B", None)
 
 
+class Score(unittest.TestCase):
+    def test_accepted_value_not_in_verified_page_is_listed(self):
+        import json
+        import tempfile
+        from extraction_pipeline.score import score
+        with tempfile.TemporaryDirectory() as td:
+            out, truth = os.path.join(td, "out"), os.path.join(td, "truth")
+            os.makedirs(os.path.join(out, "pages")), os.makedirs(truth)
+            page = {"page": 1, "status": "read", "blocks": [{"type": "text", "text": "Total 58650 and 45"}]}
+            json.dump(page, open(os.path.join(out, "pages", "0001.json"), "w"))
+            json.dump({"blocks": [{"type": "text", "text": "Total 58650 and 46"}]}, open(os.path.join(truth, "0001.json"), "w"))
+            with open(os.path.join(out, "values.jsonl"), "w") as fh:
+                for value, status in (("58650", "accepted"), ("45", "accepted"), ("7", "different")):
+                    fh.write(json.dumps({"page": 1, "page_reader": value, "status": status, "where": "w"}) + "\n")
+            total = score(out, truth)
+            self.assertEqual((total["values_accepted"], total["accepted_not_in_truth"]), (2, 1))
+            self.assertEqual(total["critical_found"], 1)
+
+
 class Cli(unittest.TestCase):
     def test_pages(self):
         self.assertEqual(parse_pages("1-3,7,2"), [1, 2, 3, 7])

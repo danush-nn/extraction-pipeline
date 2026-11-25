@@ -126,6 +126,24 @@ For `"type": "finding"`:
    .venv/bin/extraction-pipeline score runs/contract --truth PATH/TO/VERIFIED/PAGES
    ```
 3. Read `critical_found_pct` and `words_found_pct`. Higher is better.
+4. Read `accepted_not_in_truth`. It counts accepted values that are not on the verified page. Check each one on the scan: it is a wrong value, or text that the verified transcription left out (for example a page stamp).
+
+## G2. Make a focused test set
+
+1. Write a JSON file that lists the pages for each kind of content:
+   ```
+   {"T_schedule_f": [405, 407], "B_approved_makes": [149, 150, 151]}
+   ```
+2. Type:
+   ```
+   python3 tools/make_test_set.py ORIGINAL.pdf data/MY-TEST --groups GROUPS.json --truth VERIFIED_PAGES_DIR --name my-test.pdf
+   ```
+3. The tool writes a small PDF, a page map (test page → original page → kind) and the verified pages, numbered to match.
+4. Run the pipeline on the small PDF (part C), then score it (part G) with `--truth data/MY-TEST/truth`.
+5. In `score.json`, check `accepted_not_in_truth` first. Check each listed value on the scan.
+6. Keep `data/` out of Git. It holds client material.
+
+The ISRO test set of 68 pages (19 kinds of content, the same pages as the Sarvam trial) is in `data/isro-68/`. Its README has the commands.
 
 ## H. Change a setting
 
