@@ -1,102 +1,108 @@
 # Root cause analysis: ISRO 68-page test run (25 November 2026)
 
-## 1. What happened
+Written in ASD-STE100.
 
-- **Command:** `python3 extract.py data/isro-68/isro-68.pdf --truth data/isro-68/truth`
-- **Input:** 68 pages with 19 kinds of content.
-- **Pages:** 65 read, 3 blank, 0 failed. **Cost:** $0.84.
-- **Values:** 1,555. 1,142 accepted, 413 flagged (322 different, 87 no answer, 4 illegible).
+## 1. Result
 
-| Goal | Result | Met |
+1. The pipeline read 68 pages. 65 pages had text. 3 pages were blank. 0 pages failed.
+2. The cost was $0.84.
+3. The pipeline found 1,555 values. It accepted 1,142 values. It flagged 413 values.
+4. The pipeline did not meet the two goals:
+
+| Goal | Result | Goal met |
 |---|---|---|
-| 100% of accepted values are right | **At least 5 wrong values accepted** (5 of the 7 checked on the scan) | No |
-| 0 data loss | **46 distinct verified values not in the output**, 27 of them on one page; the OCR check flagged 2 | No |
-| No failed pages | 0 failed | Yes |
+| All accepted values are correct | At least 5 accepted values are wrong | No |
+| No lost data | 46 values are not in the output. The OCR check flagged only 2 of them. | No |
+| No failed pages | 0 pages failed | Yes |
 
-## 2. Wrong values that were accepted (checked on the scan)
+## 2. Wrong accepted values (checked on the scan)
 
-| Original page | Accepted (Qwen = Clairic) | PaddleOCR | Scan | Result |
+| Original page | Accepted value (Qwen = Clairic) | PaddleOCR | Scan | Result |
 |---|---|---|---|---|
-| 27 | Fax 080 2**6**084155 | 2**6**084155 | 080 2**5**084155 | wrong |
-| 469 | Fax 080 25259**08**0 | 25259**08**0 | 080 25259**06**0 | wrong |
-| 447 | Date **01**-11-2015 | **00**-11-2015 | **06**-11-2015 | wrong |
-| 156 | Phone 227**9**651 | 227**9**651 | 227**3**651 | wrong |
-| 512 | Phone and fax 248184**8**0 | 248184**8**0 | 248184**6**0 | wrong |
-| 718 | 136 29 32 269.00 | 136.2932.269.00 | 136 29 32 269.00 | right (the verified text leaves it out) |
-| 446 | PAN AAACU1415Q | not readable | not readable | not settled |
+| 27 | Fax 080 2**6**084155 | 2**6**084155 | 080 2**5**084155 | Wrong |
+| 469 | Fax 080 25259**08**0 | 25259**08**0 | 080 25259**06**0 | Wrong |
+| 447 | Date **01**-11-2015 | **00**-11-2015 | **06**-11-2015 | Wrong |
+| 156 | Phone 227**9**651 | 227**9**651 | 227**3**651 | Wrong |
+| 512 | Phone and fax 248184**8**0 | 248184**8**0 | 248184**6**0 | Wrong |
+| 718 | 136 29 32 269.00 | 136.2932.269.00 | 136 29 32 269.00 | Correct. The verified text does not have it. |
+| 446 | PAN AAACU1415Q | Not readable | Not readable | Not known |
 
-Scan crops were made at 450 dpi. At that resolution every digit above is clear.
+On the scan at 450 dpi, all these digits are clear. At 300 dpi, they are not clear.
 
 ## 3. Root causes
 
-### RC1. All readers misread the same faded digits (accuracy)
+### Cause 1: All readers read the same faded digit incorrectly
 
-- **Mechanism:**
-  - The page image is 300 dpi. On faded or speckled print, 5/6, 6/8, 3/9 and 6/1 look alike at that resolution.
-  - Qwen, Clairic and PaddleOCR all read the same pixels. All three gave the same wrong digit in 4 of the 5 cases; on the date, PaddleOCR gave a different wrong value.
-- **Design assumption that failed:** the comparison accepts a value when two readers agree. That is safe only if their errors are independent. Here they are not: they share the same unclear image.
-- **Why no check caught it:** the code checks cover amounts in figures and words, the PAN and TAN format, and impossible dates. A phone number, a fax number or a possible date has no second source to check against.
+1. The pipeline sends a 300 dpi image to the readers.
+2. On faded or speckled print, 5 and 6, 6 and 8, 3 and 9, and 6 and 1 look the same at 300 dpi.
+3. Qwen, Clairic and PaddleOCR read the same image. In 4 of the 5 cases, all three readers gave the same wrong digit.
+4. The pipeline accepts a value when Qwen and Clairic agree. This is safe only when the readers make different errors. Here, the readers made the same error.
+5. The code checks do not examine phone numbers, fax numbers or possible dates. Thus, no check stopped these values.
 
-### RC2. A sideways page was split across its columns (data loss)
+Result: the pipeline accepted wrong values.
 
-- **Mechanism:**
-  1. Original page 717 is the fixed-asset schedule: one table of 13 columns and 21 rows, printed sideways (270°).
-  2. Qwen timed out on the whole page (Cloudflare HTTP 408).
-  3. The pipeline then split the image into top and bottom halves. On a sideways page, top and bottom cut through the table's columns.
-  4. Qwen returned 3 table fragments, with 3, 6 and 8 columns.
-- **Root cause:** the split ignores the page orientation. PaddleOCR finds the orientation, but only after the page reader runs.
-- **Effect:** 27 of the 46 missing values; most of the 138 flags in this kind of content.
+### Cause 2: The pipeline cut a turned page across its columns
 
-### RC3. The OCR coverage check misses lost values (data loss not detected)
+1. Original page 717 has one table with 13 columns and 21 rows. The page is turned 270 degrees.
+2. Qwen did not reply in time for the full page (Cloudflare error 408).
+3. The pipeline then cut the image into a top half and a bottom half.
+4. On a turned page, this cut goes across the columns of the table.
+5. Qwen gave three parts of the table, with 3, 6 and 8 columns.
+6. The pipeline finds the page angle with PaddleOCR, but only after Qwen reads the page. Thus, the cut did not use the angle.
 
-**Mechanism:** the check compares the OCR's words with the page text. Three design choices make it miss loss:
-1. **Presence, not count.** A number counts as present if it appears anywhere in the page text. A dropped table cell is not seen when the same value appears elsewhere on the page.
-2. **No position.** Numbers scattered over the broken fragments of page 717 still count as present.
-3. **Thresholds tuned against false alarms.** Only OCR words with confidence 0.90 or more count. Words of letters count only when half their line is missing.
+Result: 27 of the 46 lost values are on this page.
 
-**Effect:** the check flagged 2 of the 46 missing values.
+### Cause 3: The OCR check does not find all lost values
 
-### RC4. The comparison trusts the page reader's table structure (wrong cells not detected)
+1. The check looks for each OCR number anywhere in the page text. It does not count each occurrence. Thus, it does not find a lost table cell when the same number is in a different cell.
+2. The check does not use the position of a value. Thus, the numbers in the three broken table parts of page 717 count as found.
+3. The check uses only OCR words with a confidence of 0.90 or more. It reports a word only when half of its line is not in the text. These limits stop false alarms. They also stop some correct alarms.
 
-- **Mechanism:**
-  - A question names a cell by the page reader's own row label and column header.
-  - When that structure is wrong, Clairic is asked about the wrong cell.
-  - A mismatch is flagged, so no wrong value is accepted. But a value in the wrong row or column is not detected as a structure error.
-- **Effect:** on page 717 the structure was wrong, and the comparison could only flag cells one by one.
+Result: the check flagged 2 of the 46 lost values.
 
-## 4. Contributing factors (they make the numbers look worse; they are not pipeline errors)
+### Cause 4: The comparison uses Qwen's table structure
 
-| Factor | Effect on the measures |
+1. Each question to Clairic identifies a cell by Qwen's row label and column header.
+2. When Qwen's table structure is wrong, the question points to the wrong cell.
+3. The pipeline flags the difference, so it does not accept the value. But it does not report that the table structure is wrong.
+
+Result: on page 717, the pipeline flagged many cells one at a time. It did not report the broken table.
+
+## 4. Other factors
+
+These factors make the numbers worse. They do not show errors in the pipeline.
+
+| Factor | Effect |
 |---|---|
-| The verified transcription leaves out page stamps, folio numbers and footers | 111 page stamps, 27 folio and lone numbers, and most of the 35 values not yet checked show as "accepted, not in the verified text" |
-| The verified transcription has its own errors and `[illegible]` marks | Example: the PAN on original page 446 |
-| The score compares strictly, so the same number written another way counts as different | 58 accepted values, and 85 of the missing tokens, have the same digits in another form ("8 03 35 200.00" against "8.0335.200.00") |
-| The test set is not a run of consecutive pages | All 30 `pages_not_in_pdf` findings are expected here |
-| Questions for a number that stands alone (a folio) can be ambiguous | Flags such as Qwen "382" against Clairic "1" |
-| Clairic drops a printed ₹ sign | Flags such as "₹ 123.00 crores" against "123.00 crores" |
+| The verified text does not have page stamps, folio numbers and footers | 111 page stamps and 27 folio numbers show as "accepted, not in the verified text" |
+| The verified text has its own errors and `[illegible]` marks | Example: the PAN on original page 446 |
+| The score does not accept a different format of the same number | 58 accepted values and 85 lost values have the same digits in a different format. Example: "8 03 35 200.00" and "8.0335.200.00" |
+| The test pages are not consecutive | All 30 `pages_not_in_pdf` findings are correct for this test set |
+| A question about a number that is alone on the page (a folio) can be unclear | Flags such as Qwen "382" and Clairic "1" |
+| Clairic does not give a printed ₹ sign | Flags such as "₹ 123.00 crores" and "123.00 crores" |
 
-## 5. What worked
+## 5. Parts that worked
 
-- No page failed. Page 717 timed out and was still read (in parts); it was read wrongly (RC2), but it was not lost from the run.
-- When Qwen and Clairic disagreed, the value was flagged, not accepted.
-- Nothing was guessed. Every value is either accepted or flagged.
+1. No page failed. After the time-out, the pipeline read page 717 in parts.
+2. When Qwen and Clairic gave different values, the pipeline flagged the value. It did not accept it.
+3. The pipeline did not guess. It accepted or flagged each value.
 
-## 6. Not yet known
+## 6. Items not checked yet
 
-- Of the 42 accepted values that are not in the verified text, 35 are not yet checked on the scan. Most look like footers ("E-49", "25th Annual Report"), which the verified transcription leaves out. A few are TDS certificate codes.
-- The 85 missing tokens "in the output, written differently" are not yet confirmed as format-only differences.
-- What PaddleOCR read on each page. This run started before the OCR audit files (`pages/NNNN.ocr.json`) were added.
+1. 35 of the 42 accepted values that are not in the verified text. Most of these values are footers, for example "E-49" and "25th Annual Report". Some are TDS certificate codes.
+2. 85 lost values that are in the output in a different format. They are possibly correct.
+3. The OCR reading of each page. This run started before the pipeline kept the OCR files.
 
-## 7. Corrective actions (proposed; not done)
+## 7. Recommended actions (not done)
 
-| Root cause | Action | How to verify |
+| Cause | Action | Test |
 |---|---|---|
-| RC1 | Zoomed re-read: crop every phone number, fax number, code, date and amount at 600 dpi where PaddleOCR found it. Both models read the crop. The value is accepted only if the zoomed readings match. | The 5 wrong values above become flags or correct values |
-| RC2 | Turn a sideways page upright before the page reader reads it | Original page 717: one table of 13 columns and 21 rows, values in place |
-| RC3 | Count each occurrence of a number. Lower the OCR confidence threshold for numbers. | Missing values on page 717 and in the TDS certificates are flagged |
-| RC4 | Compare the page reader's table shape with the OCR's line layout; flag a table whose rows or columns do not match | Page 717 as it was read in this run gets a table-shape flag |
-| Factors | Score format differences as matches (same digits); leave stamps and footers out of the accuracy count | `accepted_not_in_truth` lists only real disagreements |
+| 1 | Cut each phone number, fax number, code, date and amount from the page at 600 dpi, at the position that PaddleOCR found. Send the cut image to Qwen and Clairic. Accept the value only when these readings agree. | The 5 wrong values become flags or correct values |
+| 2 | Turn a turned page upright before Qwen reads it | Original page 717 gives one table with 13 columns and 21 rows |
+| 3 | Count each occurrence of a number. Use a lower OCR confidence limit for numbers. | The pipeline flags the lost values on page 717 and in the TDS certificates |
+| 4 | Compare the table shape from Qwen with the line layout from PaddleOCR. Flag a table when the rows or columns are different. | The broken table on page 717 gets a flag |
+| Factors | Accept the same digits in a different format as a match. Do not count stamps and footers in the accuracy score. | `accepted_not_in_truth` shows only real differences |
 
-After the actions:
+After these actions:
 1. Run the same 68 pages again.
-2. Check every remaining accepted mismatch on the scan, not a sample.
+2. Examine each remaining accepted difference on the scan. Do not use a sample.
