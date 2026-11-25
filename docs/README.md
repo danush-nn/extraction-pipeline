@@ -2,6 +2,7 @@
 
 | File | What it is for |
 |---|---|
+| [`usage.md`](usage.md) | **How to use the pipeline**, step by step: check, run, resume, read and check results, change settings |
 | [`pipeline.html`](pipeline.html) | The pipeline on one page: flow diagram, tools, how it reaches 100%, how no data is lost, build order. Open it in a browser. |
 | [`architecture.md`](architecture.md) | How the code is organised: one module for each stage, the data between them, the output files, failure handling |
 | [`accuracy.md`](accuracy.md) | What "100% accurate" means here, the checks that give it, and how it is proved with a gold set |

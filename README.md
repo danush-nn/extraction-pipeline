@@ -68,6 +68,8 @@ src/extraction_pipeline/
 
 ## Documentation
 
+**New user: read [`docs/usage.md`](docs/usage.md)** for step-by-step instructions.
+
 `docs/README.md` lists every document. Read these first:
 - `accuracy.md`: how the pipeline reaches 100% and loses no data;
 - `setup.md`: Cloudflare services, subscription, install and run;
