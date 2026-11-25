@@ -48,11 +48,16 @@ def _usage_from(reply) -> Usage:
 
 def _read_page(ctx: Context, page: int, png: str, r: PageResult) -> list | None:
     s = ctx.settings
-    blocks, reply = page_reader.read(ctx.client, s, png)
-    r.usage.add(_usage_from(reply))
-    if blocks is not None and not page_reader.cut_off(reply, s):
-        return blocks
-    r.notes.append("page reader reply was cut off or not valid JSON; page read again in two halves")
+    try:
+        blocks, reply = page_reader.read(ctx.client, s, png)
+        r.usage.add(_usage_from(reply))
+        if blocks is not None and not page_reader.cut_off(reply, s):
+            return blocks
+        r.notes.append("page reader reply was cut off or not valid JSON; page read again in two halves")
+    except QuotaExceeded:
+        raise
+    except CloudflareError as e:
+        r.notes.append(f"page reader failed on the whole page ({str(e)[:120]}); page read again in two halves")
     W, H = render.page_size_px(ctx.pdf, page, s.dpi)
     mid, ov = H // 2, int(H * s.halves_overlap)
     parts = []
@@ -98,6 +103,10 @@ def _values(ctx: Context, page: int, png: str, r: PageResult) -> None:
         r.values.append(ValueResult(page, qid, "illegible", where, span, None, "illegible"))
     if not groups:
         return
+    s = ctx.settings
+    if os.path.getsize(png) > s.value_reader_max_image_bytes:
+        png = render.render_png(ctx.pdf, page, s.value_reader_fallback_dpi, os.path.join(ctx.work_dir, f"p{page:05d}_small"))
+        r.notes.append(f"page image over the value reader's size limit; sent at {s.value_reader_fallback_dpi} dpi")
     answers, conf, tokens, secs = value_reader.answer(ctx.client, ctx.settings, png, groups)
     r.usage.add(Usage(value_reader_in=tokens, seconds=secs))
     for g in groups:

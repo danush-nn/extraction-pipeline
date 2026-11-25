@@ -37,6 +37,19 @@ Containers and R2 are not in these totals; R2 stays inside its free tier for the
 - Containers are not available on the free plan.
 - PaddleOCR memory, measured on a MacBook (M3 Pro, 18 GB): the small PP-OCRv5 models that the pipeline uses peak at 2.2 to 3.3 GB and take 10 to 22 seconds a page. The large server models peaked at 10.3 GB and took about 100 seconds a page, so they are not used. A `standard-2` container (6 GiB) or larger is enough.
 
+### Checked against Cloudflare's documentation (25 November 2026)
+
+| Documentation says | This setup |
+|---|---|
+| REST calls need a token with "Workers AI - Read" and "Workers AI - Edit" (the "Workers AI" token template) | Token made from that template; `/user/tokens/verify` returns **active** |
+| OpenAI-compatible endpoint: `.../accounts/{account_id}/ai/v1/chat/completions` | Used for Qwen (`chat_path` in `config.py`) |
+| Model run endpoint: `.../accounts/{account_id}/ai/run/{model}` | Used for Clairic (`run_path`) |
+| Text Generation rate limit: 300 requests a minute; 20 a minute for models that require Workers Paid | 6 pages in parallel make about 6 to 10 calls a minute |
+| Clairic images: PNG, JPEG or WebP, up to 4 images, 4 MiB each, 8 MiB combined, request body up to 16 MiB; up to 65,273 input tokens; preview model, provided "as is" | One PNG for each request; pages over 4 MiB are sent again at 200 dpi (`value_reader_max_image_bytes`) |
+| Qwen3.8-27B: context 262,144 tokens; vision; reasoning effort `low`, `medium` or `xhigh` (default); zero data retention | Default effort is used. A lower effort may be much faster and cheaper; not tested yet. |
+
+**The current API token expires on 25 December 2026.** Before then, create a new token from the "Workers AI" template (My Profile → API Tokens) and put it in `.env`.
+
 ## Local install (macOS)
 
 Requirements: Python 3.11 or later, Poppler (`pdftoppm`, `pdfinfo`).
@@ -48,12 +61,19 @@ pip install -e .              # core: standard library only
 pip install -e '.[ocr]'       # adds PaddleOCR for the coverage check: about 1 GB installed; about 30 MB of models download on first use
 ```
 
-Credentials: copy `.env.example` to `.env` and fill it in, or point `CF_ACCOUNT_FILE` and `CF_TOKEN_FILE` at files outside the repository. Never commit them.
+Credentials: copy `.env.example` to `.env` and fill it in (`chmod 600 .env`). The command reads `.env` by itself from the current folder or the repository root; real environment variables win. `.env` is ignored by git. Never commit it.
+
+Check that everything is ready (credentials, Poppler, both Cloudflare models, PaddleOCR):
+
+```sh
+extraction-pipeline check
+```
+
+It prints one line for each item and `READY` at the end. It makes two tiny Cloudflare calls.
 
 ## Run
 
 ```sh
-export $(grep -v '^#' .env | xargs)                      # or set CF_ACCOUNT_FILE / CF_TOKEN_FILE
 extraction-pipeline run FILE.pdf --out runs/FILE --pages 1-20
 extraction-pipeline run FILE.pdf --out runs/FILE --resume  # read the pages that are not done yet
 extraction-pipeline score runs/FILE --truth VERIFIED_PAGES_DIR

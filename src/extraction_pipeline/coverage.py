@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import collections
 import difflib
+import logging
 import os
 import re
 import unicodedata
+import warnings
 from dataclasses import dataclass
 
 from .config import Settings
@@ -131,8 +133,10 @@ class PaddleLines:
 
     def __init__(self, settings: Settings):
         os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
+        warnings.filterwarnings("ignore", message="No ccache found")
         try:
             from paddleocr import PaddleOCR  # noqa: import inside: optional dependency
+            logging.getLogger("paddlex").setLevel(logging.WARNING)
         except ImportError as e:
             raise CoverageUnavailable("paddleocr is not installed: pip install '.[ocr]' (see docs/setup.md)") from e
         self.ocr = PaddleOCR(use_doc_orientation_classify=settings.ocr_page_orientation, use_doc_unwarping=False,

@@ -76,10 +76,11 @@ class Questions(unittest.TestCase):
             self.assertEqual(spec["type"], "object")
             self.assertTrue(all(p["type"] == "text" for p in spec["properties"].values()))
 
-    def test_groups_are_split(self):
-        rows = [["Name", "Value"]] + [[f"Row {i}", str(1000 + i)] for i in range(45)]
-        groups, _ = questions.make_questions([{"type": "table", "rows": rows}], Settings(max_questions_per_field=20))
-        self.assertEqual([len(g.questions) for g in groups], [20, 20, 5])
+    def test_one_field_for_each_table_row_split_at_the_limit(self):
+        rows = [["Name"] + [f"Column {chr(65 + j)}" for j in range(12)]] + [[f"Row {i}"] + [str(100 * i + j) for j in range(12)] for i in range(1, 4)]
+        groups, _ = questions.make_questions([{"type": "table", "rows": rows}], Settings(max_questions_per_field=10))
+        self.assertEqual([len(g.questions) for g in groups], [10, 2, 10, 2, 10, 2])
+        self.assertIn('row that starts with "Row 1"', groups[0].instructions)
 
 
 class Compare(unittest.TestCase):
@@ -181,6 +182,24 @@ class Coverage(unittest.TestCase):
                 if f.endswith(".py") and f != "config.py":
                     with open(os.path.join(root, f)) as fh:
                         self.assertIsNone(value.search(fh.read()), f"model name or endpoint hard-coded in {f}")
+
+
+class Config(unittest.TestCase):
+    def test_env_file_is_read_and_environment_wins(self):
+        import tempfile
+        from extraction_pipeline.config import load_env_file
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, ".env")
+            with open(path, "w") as fh:
+                fh.write("# comment\nEP_TEST_A=one\nEP_TEST_B='two'\n")
+            os.environ["EP_TEST_B"] = "kept"
+            try:
+                self.assertEqual(load_env_file([path]), path)
+                self.assertEqual(os.environ["EP_TEST_A"], "one")
+                self.assertEqual(os.environ["EP_TEST_B"], "kept")
+            finally:
+                os.environ.pop("EP_TEST_A", None)
+                os.environ.pop("EP_TEST_B", None)
 
 
 class Cli(unittest.TestCase):

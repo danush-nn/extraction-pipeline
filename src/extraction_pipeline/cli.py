@@ -2,6 +2,9 @@
 
   extraction-pipeline run FILE.pdf --out OUT_DIR [--pages 1-5,9] [--no-coverage] [--no-values] [--resume]
   extraction-pipeline score OUT_DIR --truth VERIFIED_PAGES_DIR
+  extraction-pipeline check [--no-ocr]
+
+Credentials come from the environment or from a .env file (see .env.example).
 """
 from __future__ import annotations
 
@@ -9,7 +12,7 @@ import argparse
 import dataclasses
 import json
 
-from . import pipeline, score
+from . import pipeline, readiness, score
 from .cloudflare import WorkersAI
 from .config import Settings, credentials
 
@@ -38,7 +41,17 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("score", help="score a run against verified page transcriptions")
     s.add_argument("out")
     s.add_argument("--truth", required=True)
+    c = sub.add_parser("check", help="check that credentials, Cloudflare models, Poppler and PaddleOCR are ready")
+    c.add_argument("--no-ocr", action="store_true", help="skip loading PaddleOCR")
     a = ap.parse_args(argv)
+
+    if a.cmd == "check":
+        results = readiness.run_checks(Settings(), include_ocr=not a.no_ocr)
+        for name, ok, detail in results:
+            print(f"{'ready  ' if ok else 'NOT OK '} {name}: {detail}")
+        ready = all(ok for _, ok, _ in results)
+        print("READY" if ready else "NOT READY")
+        return 0 if ready else 1
 
     if a.cmd == "score":
         print(json.dumps(score.score(a.out, a.truth), indent=1))

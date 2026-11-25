@@ -31,7 +31,7 @@ brew install poppler python@3.11
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e .                        # add '.[ocr]' for the PaddleOCR coverage check
 cp .env.example .env                    # fill in CF_ACCOUNT_ID and CF_API_TOKEN, never commit it
-export $(grep -v '^#' .env | xargs)
+extraction-pipeline check               # prints READY when credentials, models, Poppler and PaddleOCR work
 extraction-pipeline run FILE.pdf --out runs/FILE --pages 1-5
 ```
 

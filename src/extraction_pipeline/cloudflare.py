@@ -51,13 +51,23 @@ class WorkersAI:
                 msg = e.read().decode(errors="replace")[:500]
                 if e.code == 429 and self.s.quota_error_text in msg:
                     raise QuotaExceeded("Cloudflare free daily allocation used up; turn on Workers Paid") from None
-                if e.code < 500 and e.code != 429:
+                if e.code not in self.s.retry_statuses:
                     raise CloudflareError(f"HTTP {e.code}: {msg}") from None
                 last = f"HTTP {e.code}: {msg}"
             except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
                 last = str(e)[:300]
             time.sleep(self.s.retry_wait_s * (attempt + 1))
         raise CloudflareError(f"failed after {self.s.retries} attempts: {last}")
+
+    def chat(self, model: str, prompt: str, max_tokens: int) -> Reply:
+        """Text-only chat; used by the readiness check."""
+        body = {"model": model, "temperature": self.s.temperature, "max_tokens": max_tokens,
+                "messages": [{"role": "user", "content": prompt}]}
+        t0 = time.time()
+        r = self._post(self.base + self.s.chat_path, body)
+        choice = (r.get("choices") or [{}])[0]
+        return Reply(text=(choice.get("message") or {}).get("content") or "", finish_reason=choice.get("finish_reason"),
+                     usage=r.get("usage") or {}, seconds=round(time.time() - t0, 1))
 
     def chat_with_image(self, model: str, prompt: str, image_path: str, max_tokens: int) -> Reply:
         url = f"data:{self.s.image_type};base64,{_b64(image_path)}"

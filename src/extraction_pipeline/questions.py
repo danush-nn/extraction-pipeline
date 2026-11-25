@@ -62,8 +62,10 @@ def table_questions(bi: int, rows: list[list[str]], s: Settings) -> tuple[list[F
     headers = [" / ".join(_clean(r[j], s.question_header_chars) for r in rows[:nh] if j < len(r) and r[j].strip())
                for j in range(width)]
     summary = _clean(" · ".join(h for h in headers if h), s.question_summary_chars)
-    questions, illegible, seen = [], [], {}
+    groups, illegible, seen = [], [], {}
+    table = f'the table whose header reads "{summary}"' if summary else f"table number {bi + 1} on the page"
     for ri, row in enumerate(rows[nh:], start=nh):
+        questions = []
         label, used = _label(row, s.question_label_chars)
         seen[label] = seen.get(label, 0) + 1
         nth = f" (row {seen[label]} that starts this way)" if seen[label] > 1 else ""
@@ -80,8 +82,10 @@ def table_questions(bi: int, rows: list[list[str]], s: Settings) -> tuple[list[F
                    else f"in column {ci + 1} counting from the left")
             questions.append(Question(id=qid, field="", prop=f"r{ri}_c{ci}", kind="cell", where=where, expected=cell,
                                       instructions=s.cell_question.format(label=label, nth=nth, col=col)))
-    name = f'The table whose header reads "{summary}"' if summary else f"Table number {bi + 1} on the page"
-    return _group(f"b{bi}", name, questions, s.max_questions_per_field), illegible
+        # one field for each row: the layout that was measured to work best with Clairic
+        groups += _group(f"b{bi}_r{ri}", f'The row that starts with "{label}"{nth} in {table}', questions,
+                         s.max_questions_per_field)
+    return groups, illegible
 
 
 def text_questions(bi: int, text: str, s: Settings, anchor: str = "") -> tuple[list[FieldGroup], list[tuple[str, str, str]]]:

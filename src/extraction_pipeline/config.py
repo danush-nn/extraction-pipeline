@@ -34,6 +34,7 @@ class Settings:
     quota_error_text: str = "daily free allocation"       # in the 429 body when the free plan is used up
     request_timeout_s: int = 600
     retries: int = 3
+    retry_statuses: tuple[int, ...] = (408, 429, 500, 502, 503, 504)   # timeouts, rate limits, server errors
     retry_wait_s: int = 5                                  # wait grows: 5, 10, 15 s
     temperature: float = 0.0
 
@@ -52,8 +53,12 @@ class Settings:
     cut_off_reason: str = "length"                         # finish_reason of a reply that hit max_output_tokens
 
     # ---------------------------------------------------------------- questions and value reader
-    max_questions_per_field: int = 20                      # Clairic bills about one image pass for each field
+    # Clairic bills about one image pass for each top-level field. Measured on a 14-column table: one field for
+    # each table row with up to 10 properties gave 39 of 40 right; 20 properties in one field left most unanswered.
+    max_questions_per_field: int = 10
     max_fields_per_request: int = 12
+    value_reader_max_image_bytes: int = 4 * 1024 * 1024   # Clairic: 4 MiB for each image (Cloudflare model page)
+    value_reader_fallback_dpi: int = 200                  # used only when a 300 dpi page image is larger than that
     question_context_chars: int = 80                       # text kept on each side of a value
     question_label_chars: int = 70
     question_header_chars: int = 40
@@ -93,6 +98,11 @@ class Settings:
     two_digit_year_pivot: int = 50                         # "17" -> 2017, "85" -> 1985
     page_label_pattern: str = r"Page\s*No\.?\s*[:.]?\s*(\d{1,5})"
 
+    # ---------------------------------------------------------------- readiness check (extraction-pipeline check)
+    probe_prompt: str = "Reply with the single word OK."
+    probe_max_tokens: int = 5
+    probe_image_size: tuple[int, int] = (850, 1100)      # blank page-shaped image for the Clairic probe
+
     # ---------------------------------------------------------------- run
     workers: int = 6
 
@@ -115,9 +125,25 @@ def price(model: str, kind: str, today: dt.date | None = None) -> float:
     return inp if kind == "input" else out
 
 
-# Environment variables that hold the credentials, or files that hold them.
+# Environment variables that hold the credentials, or files that hold them. A .env file in the current
+# folder or the repository root is read too (KEY=value lines); real environment variables win.
 ENV_ACCOUNT, ENV_TOKEN = "CF_ACCOUNT_ID", "CF_API_TOKEN"
 ENV_ACCOUNT_FILE, ENV_TOKEN_FILE = "CF_ACCOUNT_FILE", "CF_TOKEN_FILE"
+ENV_FILE = ".env"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def load_env_file(paths: list[str] | None = None) -> str | None:
+    """Read the first .env file found into os.environ (existing variables are kept). Returns its path."""
+    for path in paths or [os.path.join(os.getcwd(), ENV_FILE), os.path.join(REPO_ROOT, ENV_FILE)]:
+        if os.path.exists(path):
+            for line in open(path):
+                line = line.strip()
+                if line and not line.startswith("#") and "=" in line:
+                    k, v = line.split("=", 1)
+                    os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+            return path
+    return None
 
 
 @dataclass(frozen=True)
@@ -138,6 +164,7 @@ def _read(env_value: str | None, env_file: str | None) -> str | None:
 
 
 def credentials() -> Credentials:
+    load_env_file()
     account = _read(os.environ.get(ENV_ACCOUNT), os.environ.get(ENV_ACCOUNT_FILE))
     token = _read(os.environ.get(ENV_TOKEN), os.environ.get(ENV_TOKEN_FILE))
     if not account or not token:
