@@ -38,5 +38,6 @@ def cut_off(reply: Reply, settings: Settings) -> bool:
 
 def read(client: WorkersAI, settings: Settings, image_path: str, part: bool = False) -> tuple[list | None, Reply]:
     prompt = settings.page_part_prompt if part else settings.page_reader_prompt
-    reply = client.chat_with_image(settings.page_reader_model, prompt, image_path, settings.max_output_tokens)
+    reply = client.chat_with_image(settings.page_reader_model, prompt, image_path, settings.max_output_tokens,
+                                   settings.page_reader_reasoning_effort)
     return parse_blocks(reply.text), reply

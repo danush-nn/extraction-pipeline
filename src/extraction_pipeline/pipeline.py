@@ -21,7 +21,7 @@ import threading
 from dataclasses import asdict, dataclass, field
 
 from . import checks, compare, coverage, output, pagecheck, questions, render
-from .cloudflare import CloudflareError, QuotaExceeded, WorkersAI
+from .cloudflare import WorkersAIError, QuotaExceeded, WorkersAI
 from .config import Settings
 from .models import Finding, PageResult, Usage, ValueResult
 from .readers import page_reader, value_reader
@@ -56,7 +56,7 @@ def _read_page(ctx: Context, page: int, png: str, r: PageResult) -> list | None:
         r.notes.append("page reader reply was cut off or not valid JSON; page read again in two halves")
     except QuotaExceeded:
         raise
-    except CloudflareError as e:
+    except WorkersAIError as e:
         r.notes.append(f"page reader failed on the whole page ({str(e)[:120]}); page read again in two halves")
     W, H = render.page_size_px(ctx.pdf, page, s.dpi)
     mid, ov = H // 2, int(H * s.halves_overlap)
@@ -151,7 +151,7 @@ def process_page(ctx: Context, page: int) -> PageResult:
     except QuotaExceeded as e:
         ctx.stop.set()
         r.status, r.notes = "failed", r.notes + [str(e)]
-    except (CloudflareError, OSError, ValueError) as e:
+    except (WorkersAIError, OSError, ValueError) as e:
         r.status, r.notes = "failed", r.notes + [f"{type(e).__name__}: {str(e)[:300]}"]
     return r
 

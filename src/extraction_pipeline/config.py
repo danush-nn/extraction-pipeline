@@ -28,14 +28,15 @@ class Settings:
     value_reader_name: str = "clairic"                     # the "model" field of a Clairic request
 
     # ---------------------------------------------------------------- Cloudflare API
-    api_base: str = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai"
-    chat_path: str = "/v1/chat/completions"
-    run_path: str = "/run/{model}"
+    # Calls go through the official SDKs: the OpenAI SDK for the page reader (Workers AI OpenAI-compatible
+    # endpoint) and the Cloudflare SDK for the value reader (model-run endpoint through client.post). Both
+    # retry 408, 429 and 5xx with backoff.
+    api_root: str = "https://api.cloudflare.com/client/v4"
+    openai_path: str = "/accounts/{account_id}/ai/v1"              # OpenAI SDK base_url = api_root + this
+    run_path: str = "/accounts/{account_id}/ai/run/{model}"        # Cloudflare SDK path, relative to api_root
     quota_error_text: str = "daily free allocation"       # in the 429 body when the free plan is used up
     request_timeout_s: int = 600
-    retries: int = 3
-    retry_statuses: tuple[int, ...] = (408, 429, 500, 502, 503, 504)   # timeouts, rate limits, server errors
-    retry_wait_s: int = 5                                  # wait grows: 5, 10, 15 s
+    retries: int = 2                                       # SDK max_retries: 2 retries = 3 attempts
     temperature: float = 0.0
 
     # ---------------------------------------------------------------- page images
@@ -48,6 +49,9 @@ class Settings:
 
     # ---------------------------------------------------------------- page reader
     page_reader_prompt: str = PAGE_READER_PROMPT
+    # Qwen reasoning effort: "low", "medium" or "xhigh" (model default). Measured on 5 verified pages:
+    # xhigh 283/284 critical tokens, 87 s median, 373 s slowest; medium 282/284, 44 s, 70 s; low 280/284, 51 s, 72 s.
+    page_reader_reasoning_effort: str | None = "medium"
     page_part_prompt: str = PAGE_READER_PROMPT.replace("this scanned page", "this part of a scanned page")
     max_output_tokens: int = 12000
     cut_off_reason: str = "length"                         # finish_reason of a reply that hit max_output_tokens

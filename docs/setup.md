@@ -42,11 +42,13 @@ Containers and R2 are not in these totals; R2 stays inside its free tier for the
 | Documentation says | This setup |
 |---|---|
 | REST calls need a token with "Workers AI - Read" and "Workers AI - Edit" (the "Workers AI" token template) | Token made from that template; `/user/tokens/verify` returns **active** |
-| OpenAI-compatible endpoint: `.../accounts/{account_id}/ai/v1/chat/completions` | Used for Qwen (`chat_path` in `config.py`) |
-| Model run endpoint: `.../accounts/{account_id}/ai/run/{model}` | Used for Clairic (`run_path`) |
+| OpenAI-compatible endpoint: `.../accounts/{account_id}/ai/v1/chat/completions` | Qwen is called with the official OpenAI Python SDK, `base_url = .../accounts/{account_id}/ai/v1` (`api_root` + `openai_path` in `config.py`) |
+| Model run endpoint: `.../accounts/{account_id}/ai/run/{model}` | Clairic is called with the official Cloudflare Python SDK on that path (`run_path`). The SDK's typed `ai.run()` percent-encodes the slashes in the model ID (version 5.10.0) and Cloudflare answers "No route for that URI", so the SDK's low-level `client.post()` is used. |
 | Text Generation rate limit: 300 requests a minute; 20 a minute for models that require Workers Paid | 6 pages in parallel make about 6 to 10 calls a minute |
 | Clairic images: PNG, JPEG or WebP, up to 4 images, 4 MiB each, 8 MiB combined, request body up to 16 MiB; up to 65,273 input tokens; preview model, provided "as is" | One PNG for each request; pages over 4 MiB are sent again at 200 dpi (`value_reader_max_image_bytes`) |
-| Qwen3.8-27B: context 262,144 tokens; vision; reasoning effort `low`, `medium` or `xhigh` (default); zero data retention | Default effort is used. A lower effort may be much faster and cheaper; not tested yet. |
+| Qwen3.8-27B: context 262,144 tokens; vision; reasoning effort `low`, `medium` or `xhigh` (default); zero data retention | Effort `medium` (`page_reader_reasoning_effort`). Measured on 5 verified pages: xhigh 283 of 284 numbers, dates and amounts, 87 s median and 373 s slowest; medium 282 of 284, 44 s and 70 s; low 280 of 284, 51 s and 72 s. |
+
+Host and credentials come only from `config.py` (`api_root`) and the Workers AI token. The Cloudflare SDK would otherwise read `CLOUDFLARE_BASE_URL` from the environment, and prefer `CLOUDFLARE_EMAIL` / `CLOUDFLARE_API_KEY` / `CLOUDFLARE_API_USER_SERVICE_KEY` over the token; the client ignores them. The SDKs make up to 3 attempts for each call (`retries = 2`). Offline tests in `tests/test_cloudflare_client.py` check the URLs, the token header, the reasoning-effort field, the quota stop, and replies that cannot be used.
 
 **The current API token expires on 25 December 2026.** Before then, create a new token from the "Workers AI" template (My Profile → API Tokens) and put it in `.env`.
 
@@ -57,7 +59,7 @@ Requirements: Python 3.11 or later, Poppler (`pdftoppm`, `pdfinfo`).
 ```sh
 brew install poppler python@3.11
 python3.11 -m venv .venv && source .venv/bin/activate
-pip install -e .              # core: standard library only
+pip install -e .              # core: the openai and cloudflare SDKs
 pip install -e '.[ocr]'       # adds PaddleOCR for the coverage check: about 1 GB installed; about 30 MB of models download on first use
 ```
 

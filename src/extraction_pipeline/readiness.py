@@ -10,7 +10,7 @@ import struct
 import tempfile
 import zlib
 
-from .cloudflare import CloudflareError, QuotaExceeded, WorkersAI
+from .cloudflare import WorkersAIError, QuotaExceeded, WorkersAI
 from .config import Settings, credentials, load_env_file
 
 def blank_png(width: int, height: int) -> bytes:
@@ -37,11 +37,12 @@ def run_checks(settings: Settings, include_ocr: bool = True) -> list[tuple[str, 
         out.append((tool, bool(path), path or "not found: brew install poppler"))
     client = WorkersAI(creds, settings)
     try:
-        r = client.chat(settings.page_reader_model, settings.probe_prompt, settings.probe_max_tokens)
+        r = client.chat(settings.page_reader_model, settings.probe_prompt, settings.probe_max_tokens,
+                        settings.page_reader_reasoning_effort)
         out.append(("page reader " + settings.page_reader_model, True, f"answered in {r.seconds} s"))
     except QuotaExceeded as e:
         out.append(("page reader " + settings.page_reader_model, False, str(e)))
-    except CloudflareError as e:
+    except WorkersAIError as e:
         out.append(("page reader " + settings.page_reader_model, False, str(e)[:200]))
     with tempfile.TemporaryDirectory() as td:
         png = os.path.join(td, "probe.png")
@@ -52,7 +53,7 @@ def run_checks(settings: Settings, include_ocr: bool = True) -> list[tuple[str, 
             r = client.run_fields(settings.value_reader_model, settings.value_reader_name, fields, png)
             ok = "answers" in r.result
             out.append(("value reader " + settings.value_reader_model, ok, f"answered in {r.seconds} s" if ok else str(r.result)[:200]))
-        except (QuotaExceeded, CloudflareError) as e:
+        except (QuotaExceeded, WorkersAIError) as e:
             out.append(("value reader " + settings.value_reader_model, False, str(e)[:200]))
     if include_ocr:
         try:

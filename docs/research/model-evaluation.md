@@ -89,7 +89,36 @@ The 3 flags:
 | 14 | 290 | A number at the foot of the page, OCR score 0.99. It is in neither Qwen's text nor the verified transcription. |
 | 405 | 201 | The table line cuts "2016-17". |
 
-## 6. Validation record
+## 6. Qwen reasoning effort
+
+Qwen3.8-27B reasons at effort `xhigh` by default. The same 5 verified pages (191, 405, 407, 5, 470) were written out at `low` and `medium` through the OpenAI SDK and compared with the saved `xhigh` readings.
+
+| Effort | Numbers, dates and amounts of the verified text | Words | Seconds a page (median / slowest) |
+|---|---|---|---|
+| xhigh (model default) | 283 of 284 (99.6%) | 96.3% | 87 / 373 |
+| **medium (chosen)** | 282 of 284 (99.3%) | 96.2% | **44 / 70** |
+| low | 280 of 284 (98.6%) | 96.2% | 51 / 72 |
+
+One run for each setting, so a difference of one value is within noise.
+
+## 7. End-to-end run with the official SDKs (pages 191 and 405)
+
+- Time: 125 s for both pages in parallel. Cost: $0.021.
+- Values: 63. Accepted: 54. Flagged: 9.
+- Wrong values accepted: **0**. All 54 accepted values match the verified transcription, except 8 page stamps and footers that the transcription leaves out and the scans show.
+
+Flagged values:
+- **Page 191, "50650" against "59650":** the scan has 58650. Both readers were wrong and different, so the value was flagged. The coverage check also reported 58650 as missing.
+- **Page 191, folio "395":** Qwen was wrong. Clairic read 562, which the scan shows. Flagged.
+- **Page 191:** 3 values that Clairic did not answer.
+- **Page 405:** 3 values where Clairic dropped the ₹ sign.
+- **Page 405:** Clairic read "2015-17" for "2016-17".
+
+Findings:
+- On page 405, the cut "201" in "2016-17".
+- 36 printed pages are not in the PDF between PDF pages 191 and 405. The earlier test kit found the same gap.
+
+## 8. Validation record
 
 - All numbers in this file come from run outputs in `study/clairic-kit-check/` and `study/extraction-pipeline/test-run-20/` in the Nyayanidhi workspace. Those folders are not in this repository, because they hold client text.
 - The 91 gold values were checked against the verified transcription by script: 91 of 91 match.

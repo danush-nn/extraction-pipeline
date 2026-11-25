@@ -9,7 +9,7 @@ All code is in `src/extraction_pipeline/`. Each stage is one module, and the sta
 | Module | Stage | What it does |
 |---|---|---|
 | `config.py` | – | The only place for model names, prompts, question wording, endpoints, limits, thresholds and prices. Every module receives `Settings` from here; a unit test checks that no model name or endpoint is written anywhere else. |
-| `cloudflare.py` | – | Workers AI client: OpenAI-compatible chat for the page reader, model run for Clairic. Retries on server errors; stops at once on a quota error. |
+| `cloudflare.py` | – | Workers AI through the official SDKs: the OpenAI Python SDK on Cloudflare's OpenAI-compatible endpoint for the page reader, the Cloudflare Python SDK (`client.post` on the model-run path) for Clairic. The SDKs time out and retry 408, 429 and 5xx with backoff; a daily-quota refusal stops the run. |
 | `render.py` | 1 | Page count, page size, 300 dpi grayscale PNG (pdftoppm), crops, ink share for blank pages |
 | `readers/page_reader.py` | 2 | Qwen prompt, reply parsing (a reply that only lacks its closing brackets is closed), cut-off detection |
 | `coverage.py` | 3 | PaddleOCR PP-OCRv5 lines with boxes, OCR words not in the page text, crop regions to read again |
@@ -60,7 +60,7 @@ Value status: `accepted`, `different`, `no_answer`, `illegible` (the page reader
 | Failure | What happens |
 |---|---|
 | Cloudflare daily limit (free plan) | The run stops reading. Pages not read are marked `failed` with the reason. `--resume` reads them later. |
-| Server error or timeout | Three attempts with a growing wait, then the page is `failed` with the error. |
+| Server error, rate limit or timeout | The SDK retries up to `retries` times with backoff. If the whole-page read still fails, the page is read in two halves; if that fails, the page is `failed` with the error. |
 | Reply cut off, or not valid JSON | The page is read again in two overlapping halves. If a half fails too, the page is `failed`. |
 | PaddleOCR not installed | The coverage check does not run, and `summary.json` says so under `stages`. |
 | A check fails | The finding goes to `flagged.jsonl`. Values involved become `check_failed`. Nothing is changed. |

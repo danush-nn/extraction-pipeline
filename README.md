@@ -18,10 +18,11 @@ A value is accepted only when two different model families agree and the checks 
 
 | Part | State |
 |---|---|
-| Steps 1 to 6, amount and word, PAN and TAN, and date checks, page-number check, cut-off reply check | built, 30 unit tests |
+| Steps 1 to 6, amount and word, PAN and TAN, and date checks, page-number check, cut-off reply check | built; 40 tests, including offline tests of both Cloudflare SDK clients |
 | Coverage check (PaddleOCR) | built and tested on 11 pages: 3 flags, one a real Qwen error |
 | Zoom on a difference, third vote, totals, repeated values | not built; differences are flagged |
-| Full test on 20 pages | waits for the Cloudflare Workers Paid plan |
+| End-to-end check (pages 191 and 405) | 63 values: 54 accepted, all right; 9 flagged; 0 wrong accepted; 125 s, $0.021 |
+| Full test on 20 pages | ready to run (Workers Paid is active) |
 | Running on Cloudflare (Containers, R2, Worker) | not built; see `docs/setup.md` |
 
 ## Quick start
