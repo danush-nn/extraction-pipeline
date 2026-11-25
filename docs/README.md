@@ -10,6 +10,7 @@
 | [`decisions.md`](decisions.md) | Each design decision, with its date and reason |
 | [`plan-accuracy-speed.md`](plan-accuracy-speed.md) | **The plan**: every root cause from the 68-page run with its evidence, and the phases to reach correct accepted values, no lost data and a shorter run time |
 | [`research/rca-isro-68.md`](research/rca-isro-68.md) | Root cause analysis of the 68-page test run: wrong values accepted, data lost, causes, proposed actions |
+| [`research/rca-isro-68-t2.md`](research/rca-isro-68-t2.md) | Root cause analysis of run isro-68-t2: what the 44 differing values are, the test that proves the main cause, each incorrect value |
 | [`research/model-evaluation.md`](research/model-evaluation.md) | Every model tested on Cloudflare, with results |
 | [`research/test-kit-check.md`](research/test-kit-check.md) | Check of the earlier Ferrock extraction test kit, and what of it is kept |
 | [`research/sarvam-and-document-ai.md`](research/sarvam-and-document-ai.md) | Earlier trials of Sarvam Extract and Google Document AI OCR |
