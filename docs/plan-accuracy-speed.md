@@ -92,7 +92,7 @@ Each phase ends with a test on the same 68 pages. The next phase starts only aft
 
 1. Change the score: compare numbers by their digits. List stamps, folios and footers separately from the accuracy count.
 2. Make a dispute sheet: one HTML page with each disputed value, its crop from the scan, and all readings.
-3. A person settles each disputed value on the sheet. The result is the gold set for the 68 pages.
+3. The decision step (section 5) settles the disputed values. A person checks only the values that no machine step can settle (section 5, open problem 2).
 
 Test: each item in `accepted_not_in_truth` is a real difference between the output and the gold set.
 
@@ -143,9 +143,64 @@ Target: 68 pages in 15 minutes or less (now 39.3). The same accuracy numbers as 
 
 Now: about $0.012 for each page ($0.84 for 68). The crop readings and page parts of Phase 2 add model calls. Estimate after Phase 2: $0.02 for each page. The test of Phase 2 gives the measured number.
 
-## 5. Decisions for you
+## 5. Decision step with Clef (decided 25 November 2026)
 
-1. **Who settles the disputed values on the dispute sheet?** About 50 values on the 68 pages. Without a person, the measure stays at "machine against machine".
-2. **The ₹ sign:** can the pipeline take it from Qwen when Clairic does not give it? This removes 17 flags.
-3. **Second reader:** if the page-part test for Clairic fails, is a different Cloudflare model as second reader acceptable?
-4. **Start:** approve Phase 0 and Phase 1 first. They are the validated fixes.
+A model settles disputed values, not a person. The model is `@cf/cloudflare/clef` (27B). Cloudflare made it for decisions: it gets an image, a text and a list of options, and it gives a probability for each option.
+
+### How the step works
+
+1. **Collect the readings of a value:** Qwen (page), Clairic, the PaddleOCR digits, the same value in other places of the document, the arithmetic and format checks.
+2. **All agree:** accepted.
+3. **A rule settles it** (the value is the same in most other places; a total adds up; figures equal words): decided by rule.
+4. **If not: Clef decides.** It gets a 600 dpi crop of the value and the different readings as options, plus the option "cannot be read". The pipeline asks two times, with the options in a different order. If the two answers are the same reading with a probability of 0.70 or more, that reading is the value.
+5. **If not: not decided.** The value is flagged, with the crop and all readings.
+6. Each value keeps a record: the method (agreement, rule or Clef), the probability, the readings and the crop.
+
+### Test results
+
+On the 5 accepted values that differ from the verified text:
+
+| Page | Clef (two orders) | Result |
+|---|---|---|
+| 447 | verified value 0.94 and 0.97 | Decided: 06-11-2015 |
+| 156 | verified value 0.72 and 0.97 | Decided: 2273651 |
+| 27 | verified value 0.73 and 0.50 | Not decided by Clef. The repeated-value rule decides: 25084155 is in 4 other places. |
+| 469 | pipeline value 0.74 and 0.75 | Decided: 25259080. All other models read the same. The verified text has 25259060. |
+| 512 | pipeline value 0.73 and 0.89 | Decided: 24818480. The verified text has 24618460. |
+
+On 17 real disputes between Qwen and Clairic from the run (those that PaddleOCR could find on the page):
+
+| Clef result at 0.70 | Count |
+|---|---|
+| Decided for the value in the verified text | 14 |
+| Not decided | 2 |
+| Decided for the reading of Qwen and PaddleOCR; the verified text has a different digit (0510306 and 510308) | 1 |
+| Decided for a value that is clearly wrong | 0 |
+
+`clef-flash` changed its answer when the option order changed. It is not used.
+
+### Other second readers (tested, not used)
+
+| Model | 5 disputed crops equal to the verified text | Speckled page 870, read in 4 strips (194 numbers) |
+|---|---|---|
+| Qwen3.8-27B | 3 | 186 |
+| Llama 4 Scout | 3 (the same answers as Qwen) | 29 |
+| Mistral Small 3.1 | 2 | 23 |
+| Inkling 2 small | 0 | 27 |
+| DeepSeek V4.1 Flash | 1 | 0 |
+
+No other Cloudflare model can read a dense page as well as Qwen. Thus Qwen stays the reader, Clairic stays the low-cost first check, and Clef is the judge.
+
+### Open problems
+
+1. **Find the value on the page.** Clef needs a crop. The small PaddleOCR models found 26 of 114 disputed values, and none on the speckled pages 870 and 871. Phase 2 must test: find the row by its label words; use the large OCR models for hard pages only; cut the page into row strips.
+2. **Pages 469 and 512.** Each model, and Clef, reads "…80". The verified text has "…60". No machine step can show which is correct. To measure the pipeline, a person must check a small number of such values one time. This is for the measure only, not for the daily flow.
+
+Cost: Clef uses at most 1,024 tokens for each image at $0.24 for each 1 million tokens. Two questions for each dispute cost about $0.0006. Estimate: $0.003 for each page.
+
+## 6. Decisions (answered 25 November 2026)
+
+1. Disputed values: a decision model settles them (section 5).
+2. The ₹ sign: the pipeline takes it from Qwen when Clairic does not give it.
+3. Second reader: none of the other tested models is used (section 5).
+4. Start: Phase 0 and Phase 1.
