@@ -48,14 +48,13 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 <nav aria-label="Contents">
   <a href="#flow">Flow</a>
   <a href="#tools">Tools</a>
-  <a href="#accuracy">How it reaches 100%</a>
+  <a href="#accuracy">How a value is accepted</a>
   <a href="#noloss">How no data is lost</a>
-  <a href="#proof">How we prove it</a>
+  <a href="#decision">Decision step</a>
+  <a href="#state">Where it is now</a>
+  <a href="#plan">Plan</a>
   <a href="#cloudflare">Cloudflare setup and cost</a>
-  <a href="#build">Build order</a>
-  <a href="#evidence">Evidence so far</a>
   <a href="#dropped">Tried and dropped</a>
-  <a href="#decide">Decisions for you</a>
   <a href="#sources">Sources</a>
 </nav>
 <main>
@@ -63,25 +62,24 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 
 <section id="flow">
 <h2 style="border:0;margin-top:0;padding-top:0">Flow</h2>
-<p>Qwen writes out every page. PaddleOCR checks that no text is lost. Clairic reads every number, date and amount again from the image. A value is accepted only when the readings agree and every code check passes. Anything else is flagged with its zoomed image. The pipeline never guesses, and it needs no field list, so it works on any document layout.</p>
+<p>Each page is made upright. Qwen writes out the whole page while PaddleOCR reads the same image. Code checks that no text is lost. Clairic then reads each number, date and amount again. A value is accepted only when the readings agree and the checks pass. A decision step settles each difference, and a value that it cannot settle is flagged. The pipeline never guesses, and it needs no field list, so it works on any document layout.</p>
 <figure id="fig-flow">
-<svg viewBox="0 0 960 944" role="img" aria-label="Extraction pipeline: page images and page check, Qwen writes out each page, coverage check for lost text, Clairic re-reads every value, differences go to zoom and a third vote, code checks every accepted value, output or flagged" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 960 920" role="img" aria-label="Extraction pipeline: page images, upright page, Qwen writes out the page while PaddleOCR reads it, coverage check, questions, Clairic re-reads each value, compare and check, decision step with Clef, accepted or flagged" xmlns="http://www.w3.org/2000/svg">
 <defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--f-edge)"/></marker></defs>
 <polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,52 380,84"/>
 <polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="610,112 680,112"/>
 <polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,140 380,176"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,248 380,284"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,372 380,408"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,232 380,268"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="610,204 810,204 810,268"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,340 380,376"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="810,340 810,420 610,420"/>
 <polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,464 380,500"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,572 380,608"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="610,636 680,636"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,664 380,716"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="810,680 810,716"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="720,680 720,700 640,700 640,760 610,760"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="680,780 610,780"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="810,788 810,856"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,804 380,856"/>
-<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="610,796 650,796 650,892 680,892"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,556 380,592"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,664 380,700"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="610,728 680,728"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="380,756 380,836"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="720,800 720,820 640,820 640,872 610,872"/>
+<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="860,800 860,836"/>
 <rect x="280" y="12" width="200" height="40" rx="3" fill="var(--paper)" stroke="var(--f-dark)" stroke-width="1.5"/>
 <text x="380" y="36" text-anchor="middle" class="fh">Scanned PDF, any layout</text>
 <rect x="150" y="84" width="460" height="56" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
@@ -92,120 +90,165 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 <text x="810" y="124" text-anchor="middle" class="ft">blank pages logged, not dropped;</text>
 <text x="810" y="140" text-anchor="middle" class="ft">printed page numbers in order;</text>
 <text x="810" y="156" text-anchor="middle" class="ft">any gap is reported</text>
-<rect x="150" y="176" width="460" height="72" rx="3" fill="var(--paper)" stroke="var(--f-blue)" stroke-width="1.5"/>
-<text x="380" y="200" text-anchor="middle" class="fh">2  Qwen3.8-27B writes out the whole page</text>
-<text x="380" y="216" text-anchor="middle" class="ft">Cloudflare · @cf/qwen/qwen3.8-27b · about $0.008 a page</text>
-<text x="380" y="232" text-anchor="middle" class="ft">reply cut off → that page is read again in two halves</text>
-<rect x="150" y="284" width="460" height="88" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
-<text x="380" y="308" text-anchor="middle" class="fh">3  Coverage check: no lost text</text>
-<text x="380" y="324" text-anchor="middle" class="ft">PaddleOCR (PP-OCRv5) lists every word and where it is;</text>
-<text x="380" y="340" text-anchor="middle" class="ft">a word missing from Qwen's text → Qwen reads that area again;</text>
-<text x="380" y="356" text-anchor="middle" class="ft">still missing → flagged</text>
-<rect x="150" y="408" width="460" height="56" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
-<text x="380" y="432" text-anchor="middle" class="fh">4  Questions</text>
-<text x="380" y="448" text-anchor="middle" class="ft">one for each number, date and amount; Qwen's value hidden</text>
-<rect x="150" y="500" width="460" height="72" rx="3" fill="var(--paper)" stroke="var(--f-blue)" stroke-width="1.5"/>
-<text x="380" y="524" text-anchor="middle" class="fh">5  Clairic re-reads each value</text>
-<text x="380" y="540" text-anchor="middle" class="ft">from the page image; it never sees Qwen's answer</text>
-<text x="380" y="556" text-anchor="middle" class="ft">Cloudflare · @cf/cloudflare/clairic · about $0.002 a page</text>
-<rect x="150" y="608" width="460" height="56" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
-<text x="380" y="632" text-anchor="middle" class="fh">6  Compare Qwen and Clairic</text>
-<text x="380" y="648" text-anchor="middle" class="ft">numbers, dates, amounts, ₹, units, %</text>
-<rect x="680" y="608" width="260" height="72" rx="3" fill="var(--paper)" stroke="var(--f-blue)" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="810" y="632" text-anchor="middle" class="fh">7  Zoom  (to build)</text>
-<text x="810" y="648" text-anchor="middle" class="ft">cut the spot at 600 dpi;</text>
-<text x="810" y="664" text-anchor="middle" class="ft">Qwen and Clairic read it again</text>
-<rect x="150" y="716" width="460" height="88" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
-<text x="380" y="748" text-anchor="middle" class="fh">9  Code checks every accepted value</text>
-<text x="380" y="764" text-anchor="middle" class="ft">amount in figures = amount in words · valid dates</text>
-<text x="380" y="780" text-anchor="middle" class="ft">PAN and TAN format · totals, repeated values (to build)</text>
-<rect x="680" y="716" width="260" height="72" rx="3" fill="var(--paper)" stroke="var(--f-blue)" stroke-width="1.5" stroke-dasharray="5 4"/>
-<text x="810" y="740" text-anchor="middle" class="fh">8  Third vote  (to build)</text>
-<text x="810" y="756" text-anchor="middle" class="ft">a third Cloudflare model reads</text>
-<text x="810" y="772" text-anchor="middle" class="ft">the spot; 2 of 3 wins</text>
-<rect x="150" y="856" width="460" height="72" rx="3" fill="var(--paper)" stroke="var(--f-dark)" stroke-width="1.5"/>
-<text x="380" y="880" text-anchor="middle" class="fh">10  Output</text>
-<text x="380" y="896" text-anchor="middle" class="ft">full page text (JSON and Markdown) and every value</text>
-<text x="380" y="912" text-anchor="middle" class="ft">with the checks it passed</text>
-<rect x="680" y="856" width="260" height="72" rx="3" fill="var(--paper)" stroke="var(--f-amber)" stroke-width="1.5"/>
-<text x="810" y="880" text-anchor="middle" class="fh">Flagged</text>
-<text x="810" y="896" text-anchor="middle" class="ft">zoomed image attached;</text>
-<text x="810" y="912" text-anchor="middle" class="ft">never guessed; a person decides</text>
+<rect x="150" y="176" width="460" height="56" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
+<text x="380" y="200" text-anchor="middle" class="fh">2  Upright page</text>
+<text x="380" y="216" text-anchor="middle" class="ft">PaddleOCR finds the page angle · a turned page is made upright</text>
+<rect x="150" y="268" width="460" height="72" rx="3" fill="var(--paper)" stroke="var(--f-blue)" stroke-width="1.5"/>
+<text x="380" y="292" text-anchor="middle" class="fh">3  Qwen3.8-27B writes out the whole page</text>
+<text x="380" y="308" text-anchor="middle" class="ft">Cloudflare · @cf/qwen/qwen3.8-27b · streamed reply</text>
+<text x="380" y="324" text-anchor="middle" class="ft">if a page is too long: read in parts, cut between rows</text>
+<rect x="680" y="268" width="260" height="72" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
+<text x="810" y="292" text-anchor="middle" class="fh">PaddleOCR reads the page</text>
+<text x="810" y="308" text-anchor="middle" class="ft">at the same time: every line,</text>
+<text x="810" y="324" text-anchor="middle" class="ft">with its position</text>
+<rect x="150" y="376" width="460" height="88" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
+<text x="380" y="400" text-anchor="middle" class="fh">4  Coverage check: no lost text</text>
+<text x="380" y="416" text-anchor="middle" class="ft">each OCR number and word must be in Qwen's text;</text>
+<text x="380" y="432" text-anchor="middle" class="ft">each occurrence of a number is counted;</text>
+<text x="380" y="448" text-anchor="middle" class="ft">a missing area is read again · still missing → flagged</text>
+<rect x="150" y="500" width="460" height="56" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
+<text x="380" y="524" text-anchor="middle" class="fh">5  Questions</text>
+<text x="380" y="540" text-anchor="middle" class="ft">one for each number, date and amount; Qwen's value hidden</text>
+<rect x="150" y="592" width="460" height="72" rx="3" fill="var(--paper)" stroke="var(--f-blue)" stroke-width="1.5"/>
+<text x="380" y="616" text-anchor="middle" class="fh">6  Clairic re-reads each value</text>
+<text x="380" y="632" text-anchor="middle" class="ft">from the page image; it never sees Qwen's answer</text>
+<text x="380" y="648" text-anchor="middle" class="ft">Cloudflare · @cf/cloudflare/clairic</text>
+<rect x="150" y="700" width="460" height="56" rx="3" fill="var(--paper)" stroke="var(--f-grey)" stroke-width="1.5"/>
+<text x="380" y="724" text-anchor="middle" class="fh">7  Compare and check</text>
+<text x="380" y="740" text-anchor="middle" class="ft">Qwen = Clairic · figures = words · dates · PAN, TAN</text>
+<rect x="680" y="680" width="260" height="120" rx="3" fill="var(--paper)" stroke="var(--f-blue)" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="810" y="704" text-anchor="middle" class="fh">8  Decision step  (to build)</text>
+<text x="810" y="720" text-anchor="middle" class="ft">rules: same value in other places,</text>
+<text x="810" y="736" text-anchor="middle" class="ft">totals add up;</text>
+<text x="810" y="752" text-anchor="middle" class="ft">then Clef decides from a zoomed crop</text>
+<text x="810" y="768" text-anchor="middle" class="ft">@cf/cloudflare/clef · two questions,</text>
+<text x="810" y="784" text-anchor="middle" class="ft">0.70 or more</text>
+<rect x="150" y="836" width="460" height="72" rx="3" fill="var(--paper)" stroke="var(--f-dark)" stroke-width="1.5"/>
+<text x="380" y="860" text-anchor="middle" class="fh">9  Accepted</text>
+<text x="380" y="876" text-anchor="middle" class="ft">full page text (JSON and Markdown)</text>
+<text x="380" y="892" text-anchor="middle" class="ft">and every value with the checks it passed</text>
+<rect x="680" y="836" width="260" height="72" rx="3" fill="var(--paper)" stroke="var(--f-amber)" stroke-width="1.5"/>
+<text x="810" y="860" text-anchor="middle" class="fh">Flagged</text>
+<text x="810" y="876" text-anchor="middle" class="ft">not decided; the crop and</text>
+<text x="810" y="892" text-anchor="middle" class="ft">all readings are kept</text>
 <text x="20" y="116" class="fl">Pages</text>
-<text x="20" y="268" class="fl">Text</text>
-<text x="20" y="590" class="fl">Values</text>
-<text x="20" y="896" class="fl">Output</text>
+<text x="20" y="308" class="fl">Text</text>
+<text x="20" y="632" class="fl">Values</text>
+<text x="20" y="876" class="fl">Output</text>
 <text x="388" y="162" class="fl">page image</text>
-<text x="388" y="270" class="fl">page text</text>
-<text x="388" y="394" class="fl">full page text</text>
-<text x="388" y="486" class="fl">questions</text>
-<text x="388" y="594" class="fl">Clairic's answers</text>
-<text x="614" y="628" class="fl">different</text>
-<text x="388" y="694" class="fl">same</text>
-<text x="818" y="702" class="fl">still different</text>
-<text x="648" y="694" class="fl">same now</text>
-<text x="618" y="774" class="fl">2 of 3</text>
-<text x="818" y="826" class="fl">no majority</text>
-<text x="388" y="834" class="fl">all checks pass</text>
-<text x="658" y="846" class="fl">a check fails</text>
+<text x="618" y="196" class="fl">same upright image</text>
+<text x="388" y="254" class="fl">upright image</text>
+<text x="388" y="362" class="fl">page text</text>
+<text x="818" y="384" class="fl">OCR lines</text>
+<text x="388" y="486" class="fl">full page text</text>
+<text x="388" y="578" class="fl">questions</text>
+<text x="388" y="686" class="fl">Clairic's answers</text>
+<text x="614" y="720" class="fl">different</text>
+<text x="388" y="800" class="fl">same, checks pass</text>
+<text x="648" y="812" class="fl">decided</text>
+<text x="868" y="822" class="fl">not decided</text>
 </svg>
-<figcaption>Blue boxes are Cloudflare models. Grey boxes are plain code. Dashed boxes are not built yet. Steps 7 and 8 run only for values where Qwen and Clairic differ; until they are built, a difference is flagged.</figcaption>
+<figcaption>Blue boxes are Cloudflare models. Grey boxes are plain code and PaddleOCR on our machine. The dashed box is not built yet: until then, each difference is flagged.</figcaption>
 </figure>
 </section>
 
 <section id="tools">
 <h2>Tools</h2>
-<p>This is the complete list. Nothing else is in the pipeline.</p>
+<p>This is the complete list. Each model name and each fixed value is in <code>config.py</code>.</p>
 <div class="tbl"><table>
-<thead><tr><th>Tool</th><th>Where it runs</th><th>Job</th><th>Cost for each page</th><th>State</th></tr></thead>
+<thead><tr><th>Tool</th><th>Where it runs</th><th>Job</th><th>State</th></tr></thead>
 <tbody>
-<tr><td><code>pdftoppm</code> (Poppler)</td><td>our machine</td><td>Makes a 300 dpi image of each page</td><td>none</td><td>installed, used</td></tr>
-<tr><td><b>Qwen3.8-27B</b> <code>@cf/qwen/qwen3.8-27b</code></td><td>Cloudflare</td><td>Writes out the whole page: headings, text, every table row</td><td>about $0.008 (measured on 17 pages)</td><td>tested</td></tr>
-<tr><td><b>Clairic</b> <code>@cf/cloudflare/clairic</code></td><td>Cloudflare</td><td>Reads every number, date and amount again, from the image</td><td>about $0.002</td><td>built; tested on 91 values; the full run waits for Workers Paid</td></tr>
-<tr><td><b>PaddleOCR</b> (small PP-OCRv5 models, with page orientation)</td><td>our machine</td><td>Lists every word on the page and where it is, so the code can find text that Qwen left out. Measured: 2.2 to 3.3 GB of memory, 11 to 22 s a page. On 11 pages it flagged 3 words, and one was a real Qwen error (a folio "562" written as "395").</td><td>none</td><td>installed and tested</td></tr>
-<tr><td>Third model</td><td>Cloudflare</td><td>Breaks a tie between Qwen and Clairic on a zoomed spot</td><td>small; only for differences</td><td class="amber">to choose by test</td></tr>
-<tr><td>Python code</td><td>our machine</td><td>Makes the questions, compares the readings, runs the checks, writes the output. Every model name and value is in <code>config.py</code>.</td><td>none</td><td>built, 30 unit tests</td></tr>
+<tr><td><code>pdftoppm</code> (Poppler)</td><td>our machine</td><td>Makes a 300 dpi image of each page</td><td>in use</td></tr>
+<tr><td><b>PaddleOCR</b> (small PP-OCRv5 models)</td><td>our machine</td><td>Finds the page angle. Lists each line of the page with its position, for the coverage check.</td><td>in use</td></tr>
+<tr><td><b>Qwen3.8-27B</b> <code>@cf/qwen/qwen3.8-27b</code></td><td>Cloudflare, OpenAI SDK</td><td>Writes out the whole page: headings, text, each table row, stamps. The reply is streamed.</td><td>in use</td></tr>
+<tr><td><b>Clairic</b> <code>@cf/cloudflare/clairic</code></td><td>Cloudflare, Cloudflare SDK</td><td>Reads each number, date and amount again from the page image</td><td>in use</td></tr>
+<tr><td><b>Clef</b> <code>@cf/cloudflare/clef</code></td><td>Cloudflare</td><td>The decision model: it gets a zoomed crop and the different readings, and it gives a probability for each</td><td class="amber">tested; to build into the pipeline</td></tr>
+<tr><td>Python code</td><td>our machine</td><td>Questions, comparison, checks, output, score</td><td>in use; 56 unit tests</td></tr>
 </tbody></table></div>
-<p class="key">Total: about $0.01 for each page. Clairic's price increases from $0.10 to $0.24 for each 1 million input tokens on 1 December 2026.</p>
 </section>
 
 <section id="accuracy">
-<h2>How it reaches 100%</h2>
-<p>No model reads scanned pages 100% correctly. The pipeline makes 100% of the <b>accepted</b> values correct. It accepts a value only when all of these are true:</p>
+<h2>How a value is accepted</h2>
 <ol>
-  <li>Qwen and Clairic read the same value. They are different model families, and Clairic does not see Qwen's answer.</li>
-  <li>If they first differed: the zoomed re-read, or 2 of 3 models with the third vote, gives one value.</li>
-  <li>Every code check passes. Two models can make the same mistake. They cannot make wrong figures match the amount written in words, or make a wrong total add up.</li>
+  <li><b>Two readers agree.</b> Qwen wrote the value in the page text. Clairic read the same place on the image and did not see Qwen's answer.</li>
+  <li><b>The code checks pass.</b> The amount in figures equals the amount in words. PAN and TAN have the correct format. Dates are calendar dates.</li>
+  <li><b>If the readers differ, the decision step decides</b> (to build): a rule, or the decision model Clef.</li>
+  <li><b>If nothing decides, the value is flagged</b> with its crop and all readings. It is never guessed.</li>
 </ol>
-<p>A value that fails any of these is flagged. A person decides it, with the zoomed image beside the readings. In this way, every value in the final output is right: accepted values by agreement and checks, and flagged values by a person.</p>
 </section>
 
 <section id="noloss">
 <h2>How no data is lost</h2>
 <div class="tbl"><table>
-<thead><tr><th>Risk</th><th>Safeguard</th></tr></thead>
+<thead><tr><th>Risk</th><th>Safeguard</th><th>State</th></tr></thead>
 <tbody>
-<tr><td>A page is skipped</td><td>Every PDF page is counted. A blank page is logged, not dropped.</td></tr>
-<tr><td>Pages are not in the PDF</td><td>The printed page numbers must run in order. A gap is reported. The test kit found 42 such pages in the ISRO file.</td></tr>
-<tr><td>Qwen's reply is cut off on a long page</td><td>The code sees that the reply stopped early, and Qwen reads the page again in two halves.</td></tr>
-<tr><td>Qwen leaves out a line, a cell or a stamp</td><td>PaddleOCR lists every word on the page. A word that is not in Qwen's text sends that area back to Qwen. If the word is still not there, it is flagged.</td></tr>
+<tr><td>A page is skipped</td><td>Each PDF page is counted. A blank page is logged, not dropped.</td><td>in use</td></tr>
+<tr><td>Pages are not in the PDF</td><td>The printed page numbers must be in order. A gap is reported.</td><td>in use</td></tr>
+<tr><td>A long page gets a time-out</td><td>Qwen's reply is streamed. In the test, the page that got a time-out three times was complete in 131 seconds.</td><td>in test</td></tr>
+<tr><td>A turned page is cut across its table</td><td>The page is made upright first. If a page is still too long, it is cut between rows.</td><td>in test</td></tr>
+<tr><td>Qwen leaves out a line, a cell or a stamp</td><td>PaddleOCR lists each line. Each number and word must be in Qwen's text, and each occurrence of a number is counted. A missing area goes back to Qwen. If it is still missing, it is flagged.</td><td>in test</td></tr>
+<tr><td>A reply is cut in the middle</td><td>A reply without a finish mark is an error, and the page is read again. A cut reply is never used as a full page.</td><td>in test</td></tr>
 </tbody></table></div>
 </section>
 
-<section id="proof">
-<h2>How we prove it</h2>
+<section id="decision">
+<h2>Decision step</h2>
+<p>A model settles the differences, not a person. The model is Clef, which Cloudflare made for decisions.</p>
 <ol>
-  <li>Two people type about 60 pages by hand. A third person settles each difference between them. This is the gold set.</li>
-  <li>The pipeline runs on the same 60 pages.</li>
-  <li>We count three numbers:
-    <ul>
-      <li><b>Wrong values accepted.</b> Must be 0.</li>
-      <li><b>Words in the gold set that are not in the output and not flagged.</b> Must be 0.</li>
-      <li><b>Share of values flagged.</b> Keep it low. It is the work for a person.</li>
-    </ul>
-  </li>
-  <li>We count again after each change of model, prompt or check.</li>
+  <li>The pipeline collects the readings of the value: Qwen, Clairic, the PaddleOCR digits, and the same value in other places of the document.</li>
+  <li>A rule decides first: the value is the same in most other places, a total adds up, or figures equal words.</li>
+  <li>If no rule decides, Clef gets a zoomed crop of the value and the different readings as options, plus the option "cannot be read". The pipeline asks two times, with the options in a different order.</li>
+  <li>If the two answers are the same reading with a probability of 0.70 or more, that reading is the value. If not, the value is flagged.</li>
 </ol>
+<div class="tbl"><table>
+<thead><tr><th>Test of Clef</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>17 real differences between Qwen and Clairic from the 68-page run</td><td>14 decided for the value in the verified text. 2 not decided. 1 decided for the reading of Qwen and PaddleOCR, where the verified text has a different digit. 0 clearly wrong.</td></tr>
+<tr><td>5 accepted values that differ from the verified text</td><td>2 decided for the verified value (0.94 and 0.97; 0.72 and 0.97). 1 not decided by Clef; the repeated-value rule decides it. 2 decided for the pipeline value, which all other models also read.</td></tr>
+<tr><td>The small model <code>clef-flash</code></td><td>Its answer changed when the option order changed. Not used.</td></tr>
+</tbody></table></div>
+<p>Open point: Clef needs a crop of the value. The small PaddleOCR models found 26 of 114 disputed values on the page, and none on the two speckled pages. The plan has a test for three ways to find the value.</p>
+</section>
+
+<section id="state">
+<h2>Where it is now</h2>
+<p>Run of 25 November 2026 on 68 pages of the ISRO contract with 19 kinds of content, before the changes that are now in test:</p>
+<div class="tbl"><table>
+<thead><tr><th>Measure</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Pages</td><td>65 read, 3 blank, 0 failed</td></tr>
+<tr><td>Verified numbers, dates and amounts found</td><td>3,665 of 3,856 (95.05%)</td></tr>
+<tr><td>Values</td><td>1,555: 1,142 accepted, 413 flagged</td></tr>
+<tr><td>Accepted values that differ from the verified text</td><td>5: 3 probably wrong, 2 not settled</td></tr>
+<tr><td>Time and cost</td><td>39.3 minutes, $0.84</td></tr>
+</tbody></table></div>
+<p>Causes that the run showed, and the fix for each:</p>
+<div class="tbl"><table>
+<thead><tr><th>Cause</th><th>Fix</th><th>State</th></tr></thead>
+<tbody>
+<tr><td>A long reply got a time-out; a turned page was then cut across its table (27 of the lost numbers are on that page)</td><td>Streamed reply; upright page first. Test on that page: 235 → 340 of 363 numbers, one table of 13 columns.</td><td>in test</td></tr>
+<tr><td>The OCR check did not count occurrences</td><td>Each occurrence of a number is counted; numbers count from a lower OCR confidence</td><td>in test</td></tr>
+<tr><td>The readers agree on a wrong digit on degraded print</td><td>Repeated-value rule, arithmetic checks, a crop reading as one more opinion, Clef as judge</td><td class="amber">to build</td></tr>
+<tr><td>Clairic gets each page as a small image and gives many wrong differences (only 14 of 413 flags are Qwen errors)</td><td>Clef decides the differences; questions for lone numbers and long text cells are changed; numbers are compared by their digits</td><td class="amber">to build</td></tr>
+<tr><td>The score did not accept the same number in a different format, and it counted stamps as differences</td><td>The score compares digits and lists stamps apart</td><td>in test</td></tr>
+<tr><td>The run is slow</td><td>OCR at the same time as Qwen (in test); Clairic requests of a page at the same time; 12 pages at the same time</td><td class="amber">part in test, part to build</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="plan">
+<h2>Plan</h2>
+<p>Each phase ends with a run of the same 68 pages. Two numbers must be 0: wrong values that are accepted, and lost values that have no flag.</p>
+<div class="tbl"><table>
+<thead><tr><th>Phase</th><th>Work</th><th>State</th></tr></thead>
+<tbody>
+<tr><td>0 Exact measure</td><td>Score by digits; stamps and folios apart</td><td>in test</td></tr>
+<tr><td>1 No lost data</td><td>Streamed reply; upright page; stronger OCR check</td><td>in test</td></tr>
+<tr><td>2 No wrong accepted value</td><td>Repeated-value rule; arithmetic checks; decision step with Clef; a way to find each value on the page</td><td class="amber">to build</td></tr>
+<tr><td>3 Fewer flags</td><td>Better questions for lone numbers and text cells; the ₹ sign from Qwen when Clairic does not give it</td><td class="amber">to build</td></tr>
+<tr><td>4 Speed</td><td>Clairic requests at the same time; 12 pages at the same time. Target: 68 pages in 15 minutes.</td><td class="amber">to build</td></tr>
+<tr><td>5 Proof</td><td>The 68 pages, then all 910 pages</td><td class="amber">after phase 4</td></tr>
+</tbody></table></div>
+<p>The full plan with the evidence for each cause is in <code>docs/plan-accuracy-speed.md</code>.</p>
 </section>
 
 <section id="cloudflare">
@@ -215,7 +258,7 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 <thead><tr><th>#</th><th>What</th><th>Why the pipeline needs it</th><th>When</th><th>Cost</th><th>State</th></tr></thead>
 <tbody>
 <tr><td>1</td><td>Cloudflare account</td><td>Holds everything below</td><td>now</td><td>none</td><td>have it</td></tr>
-<tr><td>2</td><td><b>Workers Paid</b> subscription</td><td>Without it, Workers AI stops at 10,000 Neurons a day (about 10 pages), and Containers are not available</td><td><b>now</b></td><td>$5 a month minimum. It still includes 10,000 free Neurons a day; above that, $0.011 for each 1,000 Neurons.</td><td class="amber">not active</td></tr>
+<tr><td>2</td><td><b>Workers Paid</b> subscription</td><td>Without it, Workers AI stops at 10,000 Neurons a day (about 10 pages), and Containers are not available</td><td><b>now</b></td><td>$5 a month minimum. It still includes 10,000 free Neurons a day; above that, $0.011 for each 1,000 Neurons.</td><td>active</td></tr>
 <tr><td>3</td><td>Workers AI API token (template "Workers AI")</td><td>Calls Qwen and Clairic</td><td>now</td><td>none</td><td>have it</td></tr>
 <tr><td>4</td><td>R2 bucket</td><td>Stores the PDFs that come in and the results that go out</td><td>when the pipeline runs on Cloudflare</td><td>Free: 10 GB-month of storage, 1 million write operations and 10 million read operations each month. Then $0.015 for each GB-month. No charge for downloads.</td><td>to set up</td></tr>
 <tr><td>5</td><td>Containers</td><td>Runs our Docker image: Poppler, PaddleOCR and the pipeline code. Workers AI does not offer PaddleOCR.</td><td>when the pipeline runs on Cloudflare</td><td>Included each month: 375 vCPU-minutes, 25 GiB-hours of memory, 200 GB-hours of disk. Then $0.000020 for each vCPU-second and $0.0000025 for each GiB-second.</td><td>to set up</td></tr>
@@ -233,38 +276,12 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 <tr><td>10,000</td><td>about $107</td><td>$5</td><td>about $112</td></tr>
 </tbody></table></div>
 <p class="key">Containers and R2 are not in these totals. R2 stays inside its free tier for these volumes. Container CPU time for PaddleOCR is not measured yet. Prices: Cloudflare documentation, Workers AI and Workers pricing pages updated 18 November 2026, R2 pricing page updated 30 October 2026.</p>
-<h3 style="font-size:20px;margin:28px 0 8px">What to do now</h3>
+<h3 style="font-size:20px;margin:28px 0 8px">State</h3>
 <ol>
-  <li>In the Cloudflare dashboard, open the Workers plans page and choose <b>Workers Paid</b>. This is the only subscription.</li>
-  <li>Nothing else is needed for the tests: they run on this Mac with the token we have.</li>
+  <li>Workers Paid is the only subscription.</li>
+  <li>Done: Workers Paid is active (checked on 25 November 2026).</li>
   <li>Items 4 to 7 come later, when the pipeline moves from this Mac to Cloudflare.</li>
 </ol>
-</section>
-
-<section id="build">
-<h2>Build order</h2>
-<ol>
-  <li><b>Done:</b> steps 1 to 6 and step 9 (amounts in figures and words, dates, PAN and TAN), the page check and the cut-off reply check are in the code, with unit tests.</li>
-  <li><b>Done:</b> PaddleOCR installed and measured (small models: 2.2 to 3.3 GB, 11 to 22 s a page; 3 flags on 11 pages).</li>
-  <li><b>Test on the same 20 ISRO pages.</b> Report: values accepted, values flagged, wrong values accepted, words lost.</li>
-  <li><b>Zoom, third vote, totals and repeated values</b> (steps 7, 8 and the rest of 9). Choose the third model by test.</li>
-  <li><b>Gold set</b> of about 60 pages, and the proof run.</li>
-  <li><b>All 910 pages</b> of the ISRO file, then the next documents.</li>
-</ol>
-<p>The tests need the Cloudflare Workers Paid plan (see <a href="#cloudflare">Cloudflare setup and cost</a>).</p>
-</section>
-
-<section id="evidence">
-<h2>Evidence so far</h2>
-<div class="tbl"><table>
-<thead><tr><th>Test</th><th>Qwen</th><th>Clairic</th></tr></thead>
-<tbody>
-<tr><td>91 checked values on 6 ISRO pages (test kit gold set)</td><td>91 right</td><td>85 right (asked by row and column)</td></tr>
-<tr><td>Hardest table (page 191, turned 90 degrees, 40 values)</td><td>40 right</td><td>39 right (58650 read as 59650)</td></tr>
-<tr><td>15 ISRO pages, every number, date and amount, against our verified transcription</td><td>519 of 523 (99.2%)</td><td>not run yet</td></tr>
-<tr><td>Same 15 pages, all words</td><td>98.3% (the gap is not yet checked: lost text, or spacing and spelling)</td><td>–</td></tr>
-</tbody></table></div>
-<p>On the 91 checked values, Qwen and Clairic agree on 85, and all 85 are right. They differ on 6, and those 6 are flagged. No wrong value is accepted.</p>
 </section>
 
 <section id="dropped">
@@ -274,29 +291,22 @@ code{font:15px ui-monospace,Menlo,monospace;background:var(--fill);padding:1px 4
 <tbody>
 <tr><td>Sarvam Extract</td><td>95.2% of its values right</td><td>It left out content without a warning, and it gave confidence 1.0 on wrong values.</td></tr>
 <tr><td>Google Document AI OCR</td><td>93.2% on short values</td><td>Less accurate than Qwen, and it loses table structure.</td></tr>
-<tr><td>Mistral Small 3.1 (Cloudflare)</td><td>86 of 91</td><td>As a second full-page reader, it caught only 1 of Qwen's 5 gaps and made about 60 differences of its own.</td></tr>
-<tr><td>Gemma 4 26B (Cloudflare)</td><td>48 of 91</td><td>It gave no values for the turned table.</td></tr>
+<tr><td>Mistral Small 3.1 (Cloudflare)</td><td>23 of 194 numbers on the speckled page</td><td>It cannot read a dense page.</td></tr>
+<tr><td>Llama 4 Scout (Cloudflare)</td><td>29 of 194 numbers on the speckled page</td><td>It cannot read a dense page. On small crops it gives the same answers as Qwen.</td></tr>
+<tr><td>Inkling 2 small, DeepSeek V4.1 Flash, Gemma 4 26B (Cloudflare)</td><td>27, 0 and no values on the hard pages</td><td>They cannot read these pages.</td></tr>
+<tr><td>Clef-flash (Cloudflare)</td><td>Answers changed with the option order</td><td>Not stable as a judge. Clef (27B) is stable.</td></tr>
+<tr><td>Large PaddleOCR models</td><td>10.3 GB of memory, about 100 s for each page</td><td>Too heavy for the laptop. The small models use 2.2 to 3.3 GB.</td></tr>
 <tr><td>qwen3.5-ocr (Alibaba Cloud)</td><td>not tested</td><td>Other provider; price shown only for the China (Beijing) region.</td></tr>
 </tbody></table></div>
-</section>
-
-<section id="decide">
-<h2>Decisions for you</h2>
-<ol>
-  <li>Turn on the Cloudflare Workers Paid plan ($5 a month plus use; see <a href="#cloudflare">Cloudflare setup and cost</a>). The tests cannot run without it.</li>
-    <li>Must the app show where on the page each value came from? If yes, PaddleOCR's word positions give it.</li>
-</ol>
 </section>
 
 <section id="sources">
 <h2>Sources</h2>
 <ul>
-  <li>Cloudflare Workers AI model list, read from the account on 25 November 2026.</li>
-  <li>Cloudflare documentation: Workers AI pricing and Workers pricing (updated 18 November 2026), R2 pricing (updated 30 October 2026), Containers limits and pricing (updated 12 and 13 November 2026).</li>
-  <li>Gold set: Ferrock extraction test kit (24 November 2026). Check of the kit: <code>docs/research/test-kit-check.md</code>.</li>
+  <li>Run outputs of 25 November 2026: the 68-page run and the tests on its failed cases. The plan lists each number: <code>docs/plan-accuracy-speed.md</code>. Root cause analysis: <code>docs/research/rca-isro-68.md</code>.</li>
+  <li>Cloudflare Workers AI model list, read from the account on 25 November 2026. Cloudflare documentation: Workers AI pricing and Workers pricing (updated 18 November 2026), R2 pricing (updated 30 October 2026), Containers limits and pricing (updated 12 and 13 November 2026), model pages for Qwen3.8-27B, Clairic and Clef.</li>
   <li>Verified transcription: <code>ferrock-extended-backend/data/isro-aitf/contract/pages/</code>.</li>
-  <li>Sarvam and Document AI results: <code>docs/research/sarvam-and-document-ai.md</code>.</li>
-  <li>Model results: <code>docs/research/model-evaluation.md</code>. Code: <code>src/extraction_pipeline/</code>.</li>
+  <li>Model results: <code>docs/research/model-evaluation.md</code>. Sarvam and Document AI: <code>docs/research/sarvam-and-document-ai.md</code>. Code: <code>src/extraction_pipeline/</code>.</li>
 </ul>
 </section>
 </main>

@@ -13,62 +13,60 @@ DOCS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(DOCS, 'pipeline.html')
 SVG_OUT = os.path.join(DOCS, 'figures', 'pipeline-flow.svg')
 TEMPLATE = os.path.join(DOCS, 'tools', 'pipeline_template.html')
-W, H, FS, LH, PAD = 960, 944, 12, 16, 10
+W, H, FS, LH, PAD = 960, 920, 12, 16, 10
 esc = lambda s: html.escape(s, quote=False)
 tw = lambda s, bold=False: len(s) * FS * (0.60 if bold else 0.54)
 
 # ----------------------------------------------------------------------------------------------- boxes
 # kind: code (grey), model (blue), todo (amber dashed), attention (amber), io (plain)
 BOX = {
-    'pdf':       dict(x=280, y=12,  w=200, h=40, kind='io',        t=['Scanned PDF, any layout']),
-    'image':     dict(x=150, y=84,  w=460, h=56, kind='code',      t=['1  Page images', 'every PDF page to a 300 dpi PNG · pdftoppm · pages counted']),
-    'pagecheck': dict(x=680, y=84,  w=260, h=88, kind='code',      t=['Page check', 'blank pages logged, not dropped;', 'printed page numbers in order;', 'any gap is reported']),
-    'qwen':      dict(x=150, y=176, w=460, h=72, kind='model',     t=['2  Qwen3.8-27B writes out the whole page', 'Cloudflare · @cf/qwen/qwen3.8-27b · about $0.008 a page', 'reply cut off → that page is read again in two halves']),
-    'coverage':  dict(x=150, y=284, w=460, h=88, kind='code',      t=['3  Coverage check: no lost text', 'PaddleOCR (PP-OCRv5) lists every word and where it is;', "a word missing from Qwen's text → Qwen reads that area again;", 'still missing → flagged']),
-    'questions': dict(x=150, y=408, w=460, h=56, kind='code',      t=['4  Questions', "one for each number, date and amount; Qwen's value hidden"]),
-    'clairic':   dict(x=150, y=500, w=460, h=72, kind='model',     t=['5  Clairic re-reads each value', "from the page image; it never sees Qwen's answer", 'Cloudflare · @cf/cloudflare/clairic · about $0.002 a page']),
-    'compare':   dict(x=150, y=608, w=460, h=56, kind='code',      t=['6  Compare Qwen and Clairic', 'numbers, dates, amounts, ₹, units, %']),
-    'zoom':      dict(x=680, y=608, w=260, h=72, kind='modeltodo', t=['7  Zoom  (to build)', 'cut the spot at 600 dpi;', 'Qwen and Clairic read it again']),
-    'checks':    dict(x=150, y=716, w=460, h=88, kind='code',      t=['9  Code checks every accepted value', 'amount in figures = amount in words · valid dates', 'PAN and TAN format · totals, repeated values (to build)']),
-    'vote':      dict(x=680, y=716, w=260, h=72, kind='modeltodo', t=['8  Third vote  (to build)', 'a third Cloudflare model reads', 'the spot; 2 of 3 wins']),
-    'certain':   dict(x=150, y=856, w=460, h=72, kind='io',        t=['10  Output', 'full page text (JSON and Markdown) and every value', 'with the checks it passed']),
-    'flagged':   dict(x=680, y=856, w=260, h=72, kind='attention', t=['Flagged', 'zoomed image attached;', 'never guessed; a person decides']),
+    'pdf':       dict(x=280, y=12,  w=200, h=40,  kind='io',        t=['Scanned PDF, any layout']),
+    'image':     dict(x=150, y=84,  w=460, h=56,  kind='code',      t=['1  Page images', 'every PDF page to a 300 dpi PNG · pdftoppm · pages counted']),
+    'pagecheck': dict(x=680, y=84,  w=260, h=88,  kind='code',      t=['Page check', 'blank pages logged, not dropped;', 'printed page numbers in order;', 'any gap is reported']),
+    'upright':   dict(x=150, y=176, w=460, h=56,  kind='code',      t=['2  Upright page', 'PaddleOCR finds the page angle · a turned page is made upright']),
+    'qwen':      dict(x=150, y=268, w=460, h=72,  kind='model',     t=['3  Qwen3.8-27B writes out the whole page', 'Cloudflare · @cf/qwen/qwen3.8-27b · streamed reply', 'if a page is too long: read in parts, cut between rows']),
+    'ocr':       dict(x=680, y=268, w=260, h=72,  kind='code',      t=['PaddleOCR reads the page', 'at the same time: every line,', 'with its position']),
+    'coverage':  dict(x=150, y=376, w=460, h=88,  kind='code',      t=['4  Coverage check: no lost text', "each OCR number and word must be in Qwen's text;", 'each occurrence of a number is counted;', 'a missing area is read again · still missing → flagged']),
+    'questions': dict(x=150, y=500, w=460, h=56,  kind='code',      t=['5  Questions', "one for each number, date and amount; Qwen's value hidden"]),
+    'clairic':   dict(x=150, y=592, w=460, h=72,  kind='model',     t=['6  Clairic re-reads each value', "from the page image; it never sees Qwen's answer", 'Cloudflare · @cf/cloudflare/clairic']),
+    'compare':   dict(x=150, y=700, w=460, h=56,  kind='code',      t=['7  Compare and check', 'Qwen = Clairic · figures = words · dates · PAN, TAN']),
+    'decide':    dict(x=680, y=680, w=260, h=120, kind='modeltodo', t=['8  Decision step  (to build)', 'rules: same value in other places,', 'totals add up;', 'then Clef decides from a zoomed crop', '@cf/cloudflare/clef · two questions,', '0.70 or more']),
+    'accepted':  dict(x=150, y=836, w=460, h=72,  kind='io',        t=['9  Accepted', 'full page text (JSON and Markdown)', 'and every value with the checks it passed']),
+    'flagged':   dict(x=680, y=836, w=260, h=72,  kind='attention', t=['Flagged', 'not decided; the crop and', 'all readings are kept']),
 }
 EDGE = [
     dict(frm='pdf', to='image', pts=[(380, 52), (380, 84)]),
     dict(frm='image', to='pagecheck', pts=[(610, 112), (680, 112)]),
-    dict(frm='image', to='qwen', pts=[(380, 140), (380, 176)]),
-    dict(frm='qwen', to='coverage', pts=[(380, 248), (380, 284)]),
-    dict(frm='coverage', to='questions', pts=[(380, 372), (380, 408)]),
-    dict(frm='questions', to='clairic', pts=[(380, 464), (380, 500)]),
-    dict(frm='clairic', to='compare', pts=[(380, 572), (380, 608)]),
-    dict(frm='compare', to='zoom', pts=[(610, 636), (680, 636)]),
-    dict(frm='compare', to='checks', pts=[(380, 664), (380, 716)]),
-    dict(frm='zoom', to='vote', pts=[(810, 680), (810, 716)]),
-    dict(frm='zoom', to='checks', pts=[(720, 680), (720, 700), (640, 700), (640, 760), (610, 760)]),
-    dict(frm='vote', to='checks', pts=[(680, 780), (610, 780)]),
-    dict(frm='vote', to='flagged', pts=[(810, 788), (810, 856)]),
-    dict(frm='checks', to='certain', pts=[(380, 804), (380, 856)]),
-    dict(frm='checks', to='flagged', pts=[(610, 796), (650, 796), (650, 892), (680, 892)]),
+    dict(frm='image', to='upright', pts=[(380, 140), (380, 176)]),
+    dict(frm='upright', to='qwen', pts=[(380, 232), (380, 268)]),
+    dict(frm='upright', to='ocr', pts=[(610, 204), (810, 204), (810, 268)]),
+    dict(frm='qwen', to='coverage', pts=[(380, 340), (380, 376)]),
+    dict(frm='ocr', to='coverage', pts=[(810, 340), (810, 420), (610, 420)]),
+    dict(frm='coverage', to='questions', pts=[(380, 464), (380, 500)]),
+    dict(frm='questions', to='clairic', pts=[(380, 556), (380, 592)]),
+    dict(frm='clairic', to='compare', pts=[(380, 664), (380, 700)]),
+    dict(frm='compare', to='decide', pts=[(610, 728), (680, 728)]),
+    dict(frm='compare', to='accepted', pts=[(380, 756), (380, 836)]),
+    dict(frm='decide', to='accepted', pts=[(720, 800), (720, 820), (640, 820), (640, 872), (610, 872)]),
+    dict(frm='decide', to='flagged', pts=[(860, 800), (860, 836)]),
 ]
 LABEL = [  # x, y (baseline), text, anchor start
     (20, 116, 'Pages'),
-    (20, 268, 'Text'),
-    (20, 590, 'Values'),
-    (20, 896, 'Output'),
+    (20, 308, 'Text'),
+    (20, 632, 'Values'),
+    (20, 876, 'Output'),
     (388, 162, 'page image'),
-    (388, 270, 'page text'),
-    (388, 394, 'full page text'),
-    (388, 486, 'questions'),
-    (388, 594, "Clairic's answers"),
-    (614, 628, 'different'),
-    (388, 694, 'same'),
-    (818, 702, 'still different'),
-    (648, 694, 'same now'),
-    (618, 774, '2 of 3'),
-    (818, 826, 'no majority'),
-    (388, 834, 'all checks pass'),
-    (658, 846, 'a check fails'),
+    (618, 196, 'same upright image'),
+    (388, 254, 'upright image'),
+    (388, 362, 'page text'),
+    (818, 384, 'OCR lines'),
+    (388, 486, 'full page text'),
+    (388, 578, 'questions'),
+    (388, 686, "Clairic's answers"),
+    (614, 720, 'different'),
+    (388, 800, 'same, checks pass'),
+    (648, 812, 'decided'),
+    (868, 822, 'not decided'),
 ]
 
 # ----------------------------------------------------------------------------------------------- gate
@@ -119,7 +117,7 @@ for x, y, t in LABEL:
 
 # ----------------------------------------------------------------------------------------------- svg
 STROKE = {'code': 'var(--f-grey)', 'model': 'var(--f-blue)', 'modeltodo': 'var(--f-blue)', 'codetodo': 'var(--f-grey)', 'todo': 'var(--f-amber)', 'attention': 'var(--f-amber)', 'io': 'var(--f-dark)'}
-svg = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="Extraction pipeline: page images and page check, Qwen writes out each page, coverage check for lost text, Clairic re-reads every value, differences go to zoom and a third vote, code checks every accepted value, output or flagged" xmlns="http://www.w3.org/2000/svg">',
+svg = [f'<svg viewBox="0 0 {W} {H}" role="img" aria-label="Extraction pipeline: page images, upright page, Qwen writes out the page while PaddleOCR reads it, coverage check, questions, Clairic re-reads each value, compare and check, decision step with Clef, accepted or flagged" xmlns="http://www.w3.org/2000/svg">',
        '<defs><marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--f-edge)"/></marker></defs>']
 for e in EDGE:
     svg.append('<polyline fill="none" stroke="var(--f-edge)" stroke-width="1.4" marker-end="url(#arw)" points="' + ' '.join(f'{x},{y}' for x, y in e['pts']) + '"/>')
