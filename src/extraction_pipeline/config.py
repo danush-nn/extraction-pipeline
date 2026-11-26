@@ -81,8 +81,10 @@ class Settings:
     question_anchor_chars: int = 60                       # text before a lone number, used to locate it
     illegible_near_chars: int = 15                        # [illegible] this close to a value makes it illegible
     where_chars: int = 90                                 # length of the location label in the output
-    cell_question: str = ('In the table row that starts with "{label}"{nth}, the cell {col}. '
+    cell_question: str = ('In {row}, the cell {col}. '
                           "Copy it exactly as printed, with ₹, units and punctuation. Null if the cell is empty.")
+    row_by_name: str = 'the table row that has the words "{name}"{nth}'
+    row_by_position: str = "data row {k} of {n} of the table (counted from the top, below the header)"
     text_question: str = 'In the text "{masked}", what is printed in place of ___? Copy it exactly as printed.'
     lone_number_question: str = ("The number that stands on its own (a stamp, handwriting or page number, not in a "
                                  "sentence or table){after}{nth}. Copy it exactly as printed.")

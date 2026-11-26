@@ -1,6 +1,7 @@
 """Unit tests for every stage that does not need the network. Run: python -m unittest discover -s tests"""
 import os
 import sys
+import re
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
@@ -48,12 +49,25 @@ class Questions(unittest.TestCase):
     def test_table_questions_name_row_and_header_and_hide_the_value(self):
         groups, illegible = questions.make_questions([TABLE], S)
         qs = [q for g in groups for q in g.questions]
-        self.assertEqual([q.expected for q in qs], ["61200", "45", "43350", "15"])
-        q = qs[0]
-        self.assertIn('starts with "1 | Unit A"', q.instructions)
+        # every value is asked, the serial numbers that name the rows too
+        self.assertEqual([q.expected for q in qs], ["1", "61200", "45", "2", "43350", "3", "15"])
+        q = qs[1]
+        self.assertIn('the words "Unit A"', q.instructions)
         self.assertIn('headed "Quantity (cum/hr)"', q.instructions)
-        self.assertNotIn("61200", q.instructions)
         self.assertEqual([i[2] for i in illegible], ["[illegible]5"])
+
+    def test_no_question_or_field_shows_a_value(self):
+        blocks = [TABLE, {"type": "text", "text": "Fax: 080 25084155, Phone: 080 25084178. PAN AAACU2425Q"},
+                  {"type": "table", "rows": [["S.No", "Amount", "BSR code"], ["5", "1960309.00", "0510308"]]}]
+        groups, _ = questions.make_questions(blocks, S)
+        for g in groups:
+            shown = re.sub(r"data row \d+ of \d+", "", g.instructions + " ".join(q.instructions for q in g.questions))
+            self.assertNotRegex(shown, r"\d", g.name)     # no digit of the page: only a row position
+
+    def test_row_without_words_is_found_by_position(self):
+        groups, _ = questions.make_questions([{"type": "table", "rows": [["S.No", "Amount"], ["5", "1960309.00"], ["6", "100.00"]]}], S)
+        q = [q for g in groups for q in g.questions if q.expected == "1960309.00"][0]
+        self.assertIn("data row 1 of 2", q.instructions)
 
     def test_text_question_masks_the_value(self):
         groups, _ = questions.make_questions([{"type": "text", "text": "Maintenance Period (ITT clause 1.3) of Twelve months"}], S)
@@ -79,8 +93,9 @@ class Questions(unittest.TestCase):
     def test_one_field_for_each_table_row_split_at_the_limit(self):
         rows = [["Name"] + [f"Column {chr(65 + j)}" for j in range(12)]] + [[f"Row {i}"] + [str(100 * i + j) for j in range(12)] for i in range(1, 4)]
         groups, _ = questions.make_questions([{"type": "table", "rows": rows}], Settings(max_questions_per_field=10))
-        self.assertEqual([len(g.questions) for g in groups], [10, 2, 10, 2, 10, 2])
-        self.assertIn('row that starts with "Row 1"', groups[0].instructions)
+        self.assertEqual([len(g.questions) for g in groups], [10, 3, 10, 3, 10, 3])     # "Row 1" is asked too
+        self.assertIn('the words "Row #"', groups[0].instructions)
+        self.assertIn("(row 2 with these words)", groups[2].instructions)
 
 
 class Compare(unittest.TestCase):
