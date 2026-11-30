@@ -7,6 +7,8 @@
 | [`accuracy.md`](accuracy.md) | What "100% accurate" means here, the checks that give it, and how it is proved with a gold set |
 | [`setup.md`](setup.md) | Accounts, services, install, run, verification checklist, costs |
 | [`decisions.md`](decisions.md) | Each design decision, with its date and reason |
+| [`testing-feedback/README.md`](testing-feedback/README.md) | The production acceptance plan: three release criteria, 24 acceptance scenarios (T01 to T24), build order, decisions to close |
+| [`testing-feedback/spec-review-2026-11-30.md`](testing-feedback/spec-review-2026-11-30.md) | The README checked against that plan: verdict, nine gaps with failure traces and measurements, and which findings are still open |
 | [`research/rca-isro-68.md`](research/rca-isro-68.md) | Root cause analysis of the 68-page test run: wrong values accepted, data lost, causes, proposed actions |
 | [`research/rca-isro-68-t2.md`](research/rca-isro-68-t2.md) | Root cause analysis of run isro-68-t2: what the 44 differing values are, the test that proves the main cause, each incorrect value |
 | [`research/ocr-options.md`](research/ocr-options.md) | OCR and page-reader options: our measurements on the 68 pages, independent and vendor tests, PaddleOCR, Mistral OCR, LlamaParse (OCRia-1.5), Claude, Unlimited OCR |

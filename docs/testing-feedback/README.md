@@ -104,3 +104,7 @@ The documented SDK retries and individual failed-page path are useful foundation
 4. **QA and release owner, before production sign-off:** attach versioned results for T01–T24, all three release metrics, remaining exceptions and the exact configuration approved for release. At the reviewed baseline, live fault injection, backend completion and representative volume results remain outstanding.
 
 Links to the backend schema and production studies resolve in the shared Nyayanidhi workspace. Repository-local sources remain available in a standalone extraction-pipeline checkout.
+
+## Reviews
+
+- [Spec review, 30 November 2026](spec-review-2026-11-30.md): the README checked against this plan. Verdict NO-GO for the README as the production spec. Nine gaps, each traced from a scenario here to a README step, with measurements on volumes 6, 9 and 10 and the fix to write into the spec.
