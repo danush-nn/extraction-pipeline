@@ -16,6 +16,7 @@
 | [`research/test-kit-check.md`](research/test-kit-check.md) | Check of the earlier Ferrock extraction test kit, and what of it is kept |
 | [`research/sarvam-and-document-ai.md`](research/sarvam-and-document-ai.md) | Earlier trials of Sarvam Extract and Google Document AI OCR |
 | [`figures/pipeline-flow.svg`](figures/pipeline-flow.svg) | The flow diagram as a standalone picture (same drawing as in `pipeline.html`) |
+| [`figures/target-map-light.svg`](figures/target-map-light.svg), [`figures/target-map-dark.svg`](figures/target-map-dark.svg) | The pipeline to build, shown in the repository README: one copy for light and one for dark themes, no background |
 | [`tools/gen_pipeline_page.py`](tools/gen_pipeline_page.py) | Draws the diagram and builds `pipeline.html`. It stops if any box, line or label collides or does not fit. |
 
 Rebuild the page and the figure after a change: `python3 -I docs/tools/gen_pipeline_page.py`.

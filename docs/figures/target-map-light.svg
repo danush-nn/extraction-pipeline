@@ -1,0 +1,225 @@
+<svg viewBox="0 0 960 2716" role="img" aria-label="Target extraction pipeline: ingest and triage, pre-processing and layout, tiered extraction, verification and reconciliation, persistence and audit, with the expected output of every stage, every fallback and the review path" xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="arw-target-map" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6E7781"/></marker></defs><style>text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}.fh{font-weight:600;font-size:12px;fill:#1F2328}.ft{font-size:12px;fill:#31363C}.fl{font-style:italic;font-size:12px;fill:#59636E}.fo{font-weight:600;font-size:12px;fill:#1A7F37}.fw{font-size:12px;fill:#31363C}</style>
+<line x1="0" y1="520" x2="960" y2="520" stroke="#D1D9E0" stroke-width="1"/>
+<line x1="0" y1="1096" x2="960" y2="1096" stroke="#D1D9E0" stroke-width="1"/>
+<line x1="0" y1="1540" x2="960" y2="1540" stroke="#D1D9E0" stroke-width="1"/>
+<line x1="0" y1="2132" x2="960" y2="2132" stroke="#D1D9E0" stroke-width="1"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,68 170,148"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,216 170,296"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,364 170,444"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,512 170,592"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,644 170,724"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,792 170,872"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,940 170,1020"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,1088 170,1168"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,1236 170,1316"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,1384 170,1464"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,1532 170,1612"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,1680 170,1760"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,1828 170,1908"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,1976 170,2056"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,2124 170,2204"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,2272 170,2352"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,2420 170,2500"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="170,2568 170,2648"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="590,478 670,478"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="590,758 670,758"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="590,1188 670,1188"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="670,1220 590,1220"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="590,1336 670,1336"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="670,1368 590,1368"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="590,1922 670,1922"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="670,1942 590,1942"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="590,1970 630,1970 630,2086 670,2086"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="805,1976 805,2056"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="940,758 952,758 952,2100 940,2100"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="940,1202 952,1202 952,2100 940,2100"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="940,1350 952,1350 952,2100 940,2100"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="670,2114 610,2114 610,2220 590,2220"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="590,2248 670,2248"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="590,2386 670,2386"/>
+<polyline fill="none" stroke="#6E7781" stroke-width="1.4" marker-end="url(#arw-target-map)" points="805,2420 805,2534 590,2534"/>
+<rect x="150" y="16" width="440" height="52" rx="3" fill="none" stroke="#31363C" stroke-width="1.5"/>
+<text x="370" y="38" text-anchor="middle" class="fh">Extraction request</text>
+<text x="370" y="54" text-anchor="middle" class="ft">Cloud Tasks payload: run_id, file_url, pages[], callback</text>
+<rect x="150" y="148" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="170" text-anchor="middle" class="fh">1  Fetch and fingerprint the file</text>
+<text x="370" y="186" text-anchor="middle" class="ft">HTTPS GET of file_url · sha256 · original kept in run store</text>
+<text x="370" y="202" text-anchor="middle" class="ft">local folder in development · GCS bucket in production</text>
+<rect x="150" y="296" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="318" text-anchor="middle" class="fh">2  Page ledger</text>
+<text x="370" y="334" text-anchor="middle" class="ft">pdfinfo: page count, size, /Rotate · pdfimages: native dpi</text>
+<text x="370" y="350" text-anchor="middle" class="ft">one row per requested page; each ends delivered or failed</text>
+<rect x="150" y="444" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="466" text-anchor="middle" class="fh">3  Triage each page</text>
+<text x="370" y="482" text-anchor="middle" class="ft">ink share at 30 dpi · pdftotext characters;</text>
+<text x="370" y="498" text-anchor="middle" class="ft">a blank candidate is confirmed by Mistral</text>
+<rect x="670" y="444" width="270" height="68" rx="3" fill="none" stroke="#31363C" stroke-width="1.5"/>
+<text x="805" y="466" text-anchor="middle" class="fh">Blank page</text>
+<text x="805" y="482" text-anchor="middle" class="ft">all signals empty: goes to step 16,</text>
+<text x="805" y="498" text-anchor="middle" class="ft">delivered as kind = blank</text>
+<rect x="150" y="592" width="440" height="52" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="614" text-anchor="middle" class="fh">4  Render the page image</text>
+<text x="370" y="630" text-anchor="middle" class="ft">pdftoppm grayscale at 300 dpi, long side at most 4963 px</text>
+<rect x="150" y="724" width="440" height="68" rx="3" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+<text x="370" y="746" text-anchor="middle" class="fh">5  Orientation gate</text>
+<text x="370" y="762" text-anchor="middle" class="ft">Clef @cf/cloudflare/clef: which turn is upright?</text>
+<text x="370" y="778" text-anchor="middle" class="ft">asked twice, both 0.70 or more → Pillow turns the image</text>
+<rect x="670" y="724" width="270" height="68" rx="3" fill="none" stroke="#B45309" stroke-width="1.5"/>
+<text x="805" y="746" text-anchor="middle" class="fh">Turn not settled</text>
+<text x="805" y="762" text-anchor="middle" class="ft">read as rendered;</text>
+<text x="805" y="778" text-anchor="middle" class="ft">the page is flagged</text>
+<rect x="150" y="872" width="440" height="68" rx="3" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+<text x="370" y="894" text-anchor="middle" class="fh">6  Mistral OCR reads the page</text>
+<text x="370" y="910" text-anchor="middle" class="ft">mistral-ocr-4-1 · markdown, block boxes, tables</text>
+<text x="370" y="926" text-anchor="middle" class="ft">independent reading and the page layout</text>
+<rect x="150" y="1020" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="1042" text-anchor="middle" class="fh">7  Read plan</text>
+<text x="370" y="1058" text-anchor="middle" class="ft">whole page if it fits; else cut only between Mistral blocks</text>
+<text x="370" y="1074" text-anchor="middle" class="ft">or at row gaps of a table (Pillow ink profile)</text>
+<rect x="150" y="1168" width="440" height="68" rx="3" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+<text x="370" y="1190" text-anchor="middle" class="fh">8  Qwen writes out each part</text>
+<text x="370" y="1206" text-anchor="middle" class="ft">@cf/qwen/qwen3.8-27b · streamed · page.schema blocks</text>
+<text x="370" y="1222" text-anchor="middle" class="ft">kept only with finish = stop and strict JSON</text>
+<rect x="670" y="1168" width="270" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="805" y="1190" text-anchor="middle" class="fh">Cut at the next row gap</text>
+<text x="805" y="1206" text-anchor="middle" class="ft">read both halves again;</text>
+<text x="805" y="1222" text-anchor="middle" class="ft">after 2 levels: flagged</text>
+<rect x="150" y="1316" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="1338" text-anchor="middle" class="fh">9  Coverage: nothing lost</text>
+<text x="370" y="1354" text-anchor="middle" class="ft">every Mistral word and number is in Qwen's text;</text>
+<text x="370" y="1370" text-anchor="middle" class="ft">each occurrence of a number is counted</text>
+<rect x="670" y="1316" width="270" height="68" rx="3" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+<text x="805" y="1338" text-anchor="middle" class="fh">Re-crop and re-read once</text>
+<text x="805" y="1354" text-anchor="middle" class="ft">Mistral block at native dpi, x2,</text>
+<text x="805" y="1370" text-anchor="middle" class="ft">Qwen reads it; still missing: flag</text>
+<rect x="150" y="1464" width="440" height="68" rx="3" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+<text x="370" y="1486" text-anchor="middle" class="fh">10  Clairic re-reads every value</text>
+<text x="370" y="1502" text-anchor="middle" class="ft">@cf/cloudflare/clairic · digits shown as # in questions</text>
+<text x="370" y="1518" text-anchor="middle" class="ft">one object field per table row · never sees Qwen's value</text>
+<rect x="150" y="1612" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="1634" text-anchor="middle" class="fh">11  Spatial cross-check</text>
+<text x="370" y="1650" text-anchor="middle" class="ft">each value is matched to its Mistral block box;</text>
+<text x="370" y="1666" text-anchor="middle" class="ft">its digits must be inside that block, not elsewhere</text>
+<rect x="150" y="1760" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="1782" text-anchor="middle" class="fh">12  Deterministic checks</text>
+<text x="370" y="1798" text-anchor="middle" class="ft">table rows and columns = Mistral table · totals add up</text>
+<text x="370" y="1814" text-anchor="middle" class="ft">figures = words · real dates · PAN and TAN format</text>
+<rect x="150" y="1908" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="1930" text-anchor="middle" class="fh">13  Route each value</text>
+<text x="370" y="1946" text-anchor="middle" class="ft">AUTO_ACCEPT: three readings agree and checks pass</text>
+<text x="370" y="1962" text-anchor="middle" class="ft">RETRY_ESCALATE: readings differ · FLAG: a check fails</text>
+<rect x="670" y="1908" width="270" height="68" rx="3" fill="none" stroke="#2563EB" stroke-width="1.5"/>
+<text x="805" y="1930" text-anchor="middle" class="fh">14  Clef settles it</text>
+<text x="805" y="1946" text-anchor="middle" class="ft">crop at native dpi x2, two orders;</text>
+<text x="805" y="1962" text-anchor="middle" class="ft">both 0.70 or more: decided</text>
+<rect x="150" y="2056" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="2078" text-anchor="middle" class="fh">15  Document checks</text>
+<text x="370" y="2094" text-anchor="middle" class="ft">repeated long numbers · printed page order, blanks counted</text>
+<text x="370" y="2110" text-anchor="middle" class="ft">a table marked continued matches the next page's</text>
+<rect x="670" y="2056" width="270" height="68" rx="3" fill="none" stroke="#B45309" stroke-width="1.5"/>
+<text x="805" y="2078" text-anchor="middle" class="fh">FLAG_FOR_REVIEW</text>
+<text x="805" y="2094" text-anchor="middle" class="ft">kept with crop, readings and reason;</text>
+<text x="805" y="2110" text-anchor="middle" class="ft">never dropped, never guessed</text>
+<rect x="150" y="2204" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="2226" text-anchor="middle" class="fh">16  Assemble the page</text>
+<text x="370" y="2242" text-anchor="middle" class="ft">blocks as page.schema.json + an evidence file:</text>
+<text x="370" y="2258" text-anchor="middle" class="ft">boxes, every reading, every decision, crops</text>
+<rect x="670" y="2204" width="270" height="68" rx="3" fill="none" stroke="#31363C" stroke-width="1.5"/>
+<text x="805" y="2226" text-anchor="middle" class="fh">Run store (checkpoints)</text>
+<text x="805" y="2242" text-anchor="middle" class="ft">runs/{run}/pages/{n}/{stage}.json</text>
+<text x="805" y="2258" text-anchor="middle" class="ft">images and crops kept for audit</text>
+<rect x="150" y="2352" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="2374" text-anchor="middle" class="fh">17  Deliver the page</text>
+<text x="370" y="2390" text-anchor="middle" class="ft">PUT /internal/ingestion-runs/{run_id}/pages/{page_no}</text>
+<text x="370" y="2406" text-anchor="middle" class="ft">204: delivered · 422: failed, with the field named</text>
+<rect x="670" y="2352" width="270" height="68" rx="3" fill="none" stroke="#B45309" stroke-width="1.5"/>
+<text x="805" y="2374" text-anchor="middle" class="fh">Failed page</text>
+<text x="805" y="2390" text-anchor="middle" class="ft">422, or retries used up (given_up);</text>
+<text x="805" y="2406" text-anchor="middle" class="ft">the ledger row keeps the reason</text>
+<rect x="150" y="2500" width="440" height="68" rx="3" fill="none" stroke="#6E7781" stroke-width="1.5"/>
+<text x="370" y="2522" text-anchor="middle" class="fh">18  Finish the run</text>
+<text x="370" y="2538" text-anchor="middle" class="ft">POST …/finish: done only when every ledger row is</text>
+<text x="370" y="2554" text-anchor="middle" class="ft">delivered or failed · failed pages: retry, call 8</text>
+<rect x="150" y="2648" width="440" height="52" rx="3" fill="none" stroke="#31363C" stroke-width="1.5"/>
+<text x="370" y="2670" text-anchor="middle" class="fh">Backend: ingestion_run → needs_review</text>
+<text x="370" y="2686" text-anchor="middle" class="ft">problems and flagged values shown in review, call 9</text>
+<text x="8" y="40" class="fl">Ingest</text>
+<text x="8" y="56" class="fl">and triage</text>
+<text x="180" y="94" class="fo">Request for part p371: PDF pages 371–400, 30 pages</text>
+<text x="180" y="112" class="fw">Fixes which pages must come back. Every later count is</text>
+<text x="180" y="130" class="fw">checked against this list of 30.</text>
+<text x="180" y="242" class="fo">The PDF stored in the run, with its sha256</text>
+<text x="180" y="260" class="fw">The link expires; every stage and every retry reads this</text>
+<text x="180" y="278" class="fw">same copy, and a changed file stops the run.</text>
+<text x="180" y="390" class="fo">30 ledger rows, pages 371–400, all queued</text>
+<text x="180" y="408" class="fw">Each row must end delivered or failed, so no page can</text>
+<text x="180" y="426" class="fw">disappear without a reason: 30 in, 30 accounted for.</text>
+<text x="180" y="538" class="fo">Each page classed: scan, digital text or blank</text>
+<text x="180" y="556" class="fw">Blank needs three empty signals, not one, and a blank page</text>
+<text x="180" y="574" class="fw">is still delivered, so triage never drops a page.</text>
+<text x="8" y="616" class="fl">Pre-processing</text>
+<text x="8" y="632" class="fl">and layout</text>
+<text x="180" y="670" class="fo">One stored image for each page</text>
+<text x="180" y="688" class="fw">Every later crop is cut from this same image, so boxes</text>
+<text x="180" y="706" class="fw">and crops still match after a crash and a resume.</text>
+<text x="180" y="818" class="fo">The page upright, with the turn and Clef's answers</text>
+<text x="180" y="836" class="fw">A sideways page cut into parts would slice its tables;</text>
+<text x="180" y="854" class="fw">it must be upright before anything is cut or read.</text>
+<text x="180" y="966" class="fo">Mistral's text, block boxes and tables for the page</text>
+<text x="180" y="984" class="fw">The independent reading that later proves nothing is lost,</text>
+<text x="180" y="1002" class="fw">and the boxes that tell where each value sits.</text>
+<text x="180" y="1114" class="fo">Where to cut the page, if it is read in parts</text>
+<text x="180" y="1132" class="fw">Cuts fall only between blocks or table rows, so no line</text>
+<text x="180" y="1150" class="fw">or row is ever split between two reads.</text>
+<text x="8" y="1192" class="fl">Tiered</text>
+<text x="8" y="1208" class="fl">extraction</text>
+<text x="180" y="1262" class="fo">The page text as page.schema blocks, full replies only</text>
+<text x="180" y="1280" class="fw">This is the text that is delivered. A cut-off reply is</text>
+<text x="180" y="1298" class="fw">never used as if it were the whole page.</text>
+<text x="180" y="1410" class="fo">Every Mistral word and number: found, recovered, flagged</text>
+<text x="180" y="1428" class="fw">The proof of no loss: what Mistral saw and Qwen left out</text>
+<text x="180" y="1446" class="fw">is read again, or flagged with its place on the page.</text>
+<text x="180" y="1558" class="fo">A second reading of every number, date and amount</text>
+<text x="180" y="1576" class="fw">Clairic never sees Qwen's value, so when the two agree</text>
+<text x="180" y="1594" class="fw">it is real evidence, not a copy.</text>
+<text x="8" y="1636" class="fl">Verification and</text>
+<text x="8" y="1652" class="fl">reconciliation</text>
+<text x="180" y="1706" class="fo">Each value tied to its Mistral block and table row</text>
+<text x="180" y="1724" class="fw">A value is confirmed only where it sits on the page, not</text>
+<text x="180" y="1742" class="fw">because the same digits appear somewhere else.</text>
+<text x="180" y="1854" class="fo">A pass or fail on each value: shape, totals, words, dates</text>
+<text x="180" y="1872" class="fw">Catches errors the readers agree on, such as a total that</text>
+<text x="180" y="1890" class="fw">does not add up. A failed check flags; it never edits.</text>
+<text x="180" y="2002" class="fo">Every value with one route: accepted, decided, flagged</text>
+<text x="180" y="2020" class="fw">Nothing is left open: each value is final with its</text>
+<text x="180" y="2038" class="fw">evidence, or flagged for a person. None is dropped.</text>
+<text x="180" y="2150" class="fo">Findings across the 30 pages: order, repeats, tables</text>
+<text x="180" y="2168" class="fw">Shows what one page cannot: a printed page missing from</text>
+<text x="180" y="2186" class="fw">the PDF, or a table that breaks across two pages.</text>
+<text x="8" y="2228" class="fl">Persistence</text>
+<text x="8" y="2244" class="fl">and audit</text>
+<text x="180" y="2298" class="fo">page.json in page.schema.json format, and evidence.json</text>
+<text x="180" y="2316" class="fw">The backend gets the format it loads; the reviewer gets</text>
+<text x="180" y="2334" class="fw">each value's box, readings and decision.</text>
+<text x="180" y="2446" class="fo">Each page's ledger row closed: delivered on 204</text>
+<text x="180" y="2464" class="fw">A page counts only when the backend accepted it; a</text>
+<text x="180" y="2482" class="fw">refused page is failed with the reason the backend gave.</text>
+<text x="180" y="2594" class="fo">done, sent only when all 30 rows are delivered</text>
+<text x="180" y="2612" class="fw">The backend then runs its checks and opens review; a</text>
+<text x="180" y="2630" class="fw">failed page is retried alone, not the whole run.</text>
+<text x="596" y="472" class="fl">blank</text>
+<text x="596" y="752" class="fl">not sure</text>
+<text x="596" y="1182" class="fl">cut off</text>
+<text x="596" y="1236" class="fl">halves</text>
+<text x="596" y="1330" class="fl">missing</text>
+<text x="596" y="1384" class="fl">re-read</text>
+<text x="596" y="1918" class="fl">escalate</text>
+<text x="596" y="1958" class="fl">decided</text>
+<text x="636" y="2080" class="fl">flag</text>
+<text x="813" y="1998" class="fl">not decided</text>
+<text x="618" y="2198" class="fl">flagged</text>
+<text x="596" y="2242" class="fl">saved</text>
+<text x="596" y="2380" class="fl">422</text>
+<text x="813" y="2442" class="fl">failed</text>
+</svg>
