@@ -74,7 +74,7 @@ def write_run(out_dir: str, results: list[PageResult], run_findings: list, setti
         "time": {"wall_seconds": round(wall_seconds, 1), "pages_read_in_this_run": pages_read_now,
                  "pages_a_minute": round(60 * pages_read_now / wall_seconds, 1) if wall_seconds and pages_read_now else None,
                  "stage_seconds": {k: round(sum(r.timings.get(k, 0) for r in results), 1)
-                                   for k in ("render", "angle", "page_reader", "coverage", "value_reader", "decision", "total")}},
+                                   for k in ("render", "page_reader", "coverage", "value_reader", "decision", "total")}},
         "models": {"page_reader": settings.page_reader_model, "value_reader": settings.value_reader_model,
                    "decision": settings.decision_model},
     }
@@ -83,7 +83,7 @@ def write_run(out_dir: str, results: list[PageResult], run_findings: list, setti
 
 
 def coverage_totals(results: list[PageResult]) -> dict:
-    """Totals of the PaddleOCR check over all pages (details in pages/NNNN.ocr.json)."""
+    """Totals of the Mistral OCR check over all pages (details in pages/NNNN.ocr.json)."""
     c = [r.coverage for r in results if r.coverage]
     checked = sum(x.get("words_checked", 0) for x in c)
     before = sum(len(x.get("missing_before_reread", [])) for x in c)

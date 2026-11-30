@@ -1,4 +1,4 @@
-"""PDF pages to images with Poppler (pdfinfo, pdftoppm); turning, cutting and scaling of page images with Pillow."""
+"""PDF pages to images with Poppler (pdfinfo, pdftoppm); cutting and scaling of page images with Pillow."""
 from __future__ import annotations
 
 import os
@@ -46,13 +46,6 @@ def render_png(pdf: str, page: int, dpi: int, out_base: str) -> str:
 def image_size(png: str) -> tuple[int, int]:
     with Image.open(png) as im:
         return im.size
-
-
-def rotate_png(png: str, angle: int, out: str) -> str:
-    """Turn the image counter-clockwise by angle degrees (90, 180 or 270)."""
-    with Image.open(png) as im:
-        im.rotate(angle, expand=True).save(out)
-    return out
 
 
 def crop_png(png: str, box: tuple[int, int, int, int], out: str) -> str:

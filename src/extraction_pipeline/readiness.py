@@ -1,6 +1,7 @@
 """Readiness check: is everything in place to run? Used by `extraction-pipeline check`.
 
-Each check returns (name, ok, detail). The Cloudflare checks make two tiny calls (a few tokens each).
+Each check returns (name, ok, detail). The Cloudflare checks make three tiny calls (a few tokens each).
+The Mistral OCR check reads one blank page.
 """
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ import os
 import shutil
 import struct
 import tempfile
+import time
 import zlib
 
 from .cloudflare import WorkersAIError, QuotaExceeded, WorkersAI
@@ -64,10 +66,16 @@ def run_checks(settings: Settings, include_ocr: bool = True) -> list[tuple[str, 
         except (QuotaExceeded, WorkersAIError) as e:
             out.append(("decision model " + settings.decision_model, False, str(e)[:200]))
     if include_ocr:
+        name = "Mistral OCR " + settings.ocr_model
         try:
-            from .coverage import PaddleLines
-            PaddleLines(settings)
-            out.append(("PaddleOCR " + settings.ocr_detection_model + " + " + settings.ocr_recognition_model, True, "loaded"))
-        except Exception as e:  # missing package, missing model download, memory
-            out.append(("PaddleOCR", False, f"{type(e).__name__}: {str(e)[:200]}"))
+            from .readers import ocr_reader
+            sdk = ocr_reader.client(settings)
+            with tempfile.TemporaryDirectory() as td:
+                png = os.path.join(td, "probe.png")
+                open(png, "wb").write(blank_png(*settings.probe_image_size))
+                t0 = time.time()
+                ok = "pages" in ocr_reader.read(png, settings, sdk)
+            out.append((name, ok, f"answered in {time.time() - t0:.1f} s" if ok else "reply has no pages"))
+        except Exception as e:  # missing key, refused key, network
+            out.append((name, False, f"{type(e).__name__}: {str(e)[:200]}"))
     return out

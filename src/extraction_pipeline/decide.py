@@ -1,7 +1,7 @@
 """Decision step: settle a value whose readings differ. Rules first, then the decision model (Clef).
 
 For each value, the readings are: the page reader (Qwen), the value reader (Clairic), and the digits that
-PaddleOCR read at the same place. The step runs when they do not all agree:
+Mistral OCR read at the same place. The step runs when they do not all agree:
 
   - the value reader gave no answer, and the OCR has the page reader's digits: decided by rule
     (two different readers agree);
@@ -25,7 +25,7 @@ from . import render
 from .cloudflare import QuotaExceeded, WorkersAI, WorkersAIError
 from .compare import digits
 from .config import Settings
-from .coverage import Comparison, OcrLine, digit_runs, words
+from .coverage import Comparison, OcrLine, below, digit_runs, words
 from .models import PageResult, Usage, ValueResult
 
 ROW_LABEL = re.compile(r'row "(.*?)", column')
@@ -83,7 +83,7 @@ def find_on_page(v: ValueResult, run: str, lines: list[OcrLine], s: Settings, ne
         return None, None
     same, near = [], []
     for line in lines:
-        if line.score < s.ocr_number_min_confidence:
+        if below(line, s.ocr_number_min_confidence):
             continue
         got = [reading_in(run, o, s) for o in digit_runs(line.text)]
         if run in got:
@@ -130,7 +130,7 @@ def ask_model(client: WorkersAI, s: Settings, crop: str, candidates: list[str]) 
 
 
 def _crop(png: str, box, work_dir: str, name: str, s: Settings) -> str:
-    """The place of a value, cut from the upright page image with a margin and enlarged for the decision model."""
+    """The place of a value, cut from the page image with a margin and enlarged for the decision model."""
     x0, y0, x1, y1 = box
     m = s.decision_crop_margin_px
     W, H = render.image_size(png)
@@ -153,7 +153,7 @@ def decide_page(client: WorkersAI, s: Settings, page: int, png: str, work_dir: s
         other = v.value_reader if v.status == "different" else None
         if v.status == "no_answer" and v.ocr == run:
             v.status = "decided"
-            v.decision = {"method": "PaddleOCR reads the same digits as the page reader", "candidates": [v.page_reader]}
+            v.decision = {"method": "Mistral OCR reads the same digits as the page reader", "candidates": [v.page_reader]}
             continue
         candidates = [v.page_reader] + ([other] if other else [])
         if v.ocr and v.ocr != run:
@@ -166,7 +166,7 @@ def decide_page(client: WorkersAI, s: Settings, page: int, png: str, work_dir: s
             line, _ = find_on_page(v, main_run(other), lines, s, need_context=True)   # the other reading, in the row that names the value
         if line is None:
             if v.status != "accepted":
-                v.decision = {"method": "not decided: PaddleOCR did not find the value on the page", "candidates": candidates}
+                v.decision = {"method": "not decided: Mistral OCR did not find the value on the page", "candidates": candidates}
             continue
         jobs.append((v, candidates, line))
 
@@ -232,7 +232,7 @@ def repeated_values(client: WorkersAI, s: Settings, results: list[PageResult], i
                 candidates = [v.value, replace_digits(v.value, run, near[0])]
                 why = f"{near[0]} is in {count[near[0]]} places of the document, {run} in one"
                 if not v.box or r.page not in images:
-                    v.status, v.decision = "different", {"method": f"not decided: {why}; PaddleOCR did not find the value on the page",
+                    v.status, v.decision = "different", {"method": f"not decided: {why}; Mistral OCR did not find the value on the page",
                                                          "candidates": candidates}
                     break
                 try:

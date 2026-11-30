@@ -7,8 +7,8 @@ All commands run from `~/nyayanidhi/extraction-pipeline`.
 ```sh
 brew install poppler python@3.11
 python3.11 -m venv .venv
-.venv/bin/pip install -e '.[ocr]'
-cp .env.example .env && chmod 600 .env      # put CF_ACCOUNT_ID and CF_API_TOKEN in .env
+.venv/bin/pip install -e .
+cp .env.example .env && chmod 600 .env      # put CF_ACCOUNT_ID, CF_API_TOKEN and MISTRAL_API_KEY in .env
 .venv/bin/extraction-pipeline check
 ```
 
@@ -46,7 +46,7 @@ open runs/FILE-NAME/pages/0001.md
 | `flagged.jsonl` | Values not accepted, and findings. Check each one on the scan. |
 | `values.jsonl` | Every number, date and amount: Qwen value, Clairic value, `status` |
 | `pages/NNNN.md` | Full text of PDF page NNNN |
-| `pages/NNNN.ocr.json` | What PaddleOCR read on the page (each line: text, confidence, box) and the comparison: `words_checked`, `missing_before_reread`, `recovered`, `still_missing` |
+| `pages/NNNN.ocr.json` | What Mistral OCR read on the page (each line: text, block box) and the comparison: `words_checked`, `missing_before_reread`, `recovered`, `still_missing` |
 
 `status` in `values.jsonl` and `flagged.jsonl`:
 

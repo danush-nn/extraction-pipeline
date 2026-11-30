@@ -89,23 +89,23 @@ class Settings:
     lone_number_question: str = ("The number that stands on its own (a stamp, handwriting or page number, not in a "
                                  "sentence or table){after}{nth}. Copy it exactly as printed.")
 
-    # ---------------------------------------------------------------- coverage check (PaddleOCR PP-OCRv5)
-    # Measured on a MacBook (M3 Pro, 18 GB): mobile models peak at 2.2 to 3.3 GB and take 10 to 22 s a page;
-    # the server models peaked at 10.3 GB and took about 100 s a page.
-    ocr_detection_model: str = "PP-OCRv5_mobile_det"
-    ocr_recognition_model: str = "PP-OCRv5_mobile_rec"
-    ocr_page_orientation_model: str = "PP-LCNet_x1_0_doc_ori"
-    ocr_line_orientation_model: str = "PP-LCNet_x1_0_textline_ori"
-    ocr_line_orientation: bool = True
-    ocr_device: str = "cpu"
-    ocr_det_max_side: int = 1920
-    ocr_det_limit_type: str = "max"
+    # ---------------------------------------------------------------- coverage check (Mistral OCR)
+    # Mistral OCR reads the same page image as the page reader, through Mistral's Python SDK (readers/ocr_reader.py).
+    # tools/mistral_ocr.py calls the same function; it read all 770 pages of volume 9 with no failure.
+    ocr_model: str = "mistral-ocr-4-1"
+    ocr_timeout_s: int = 180                               # for each request
+    ocr_retry_codes: tuple[str, ...] = ("408", "429", "5XX")   # retried by the SDK, as are connection errors
+    ocr_retry_first_s: int = 5                             # first wait; each wait doubles, up to ocr_retry_max_s
+    ocr_retry_max_s: int = 60
+    ocr_retry_for_s: int = 300                             # the SDK stops retrying after this long
+    ocr_parallel: int = 4                                  # pages read by Mistral at the same time
+    ocr_confidence: str = "block"                          # Mistral gives each block an average and a minimum confidence
+    # A Mistral line's score is the average confidence of its block. Lines under these limits are not compared.
     ocr_min_confidence: float = 0.90                       # for words of letters
     ocr_number_min_confidence: float = 0.80                # for numbers: a lost number matters more than a false alarm
     ocr_number_min_digits: int = 2                         # each occurrence of a number this long is counted
     ocr_number_near_min_digits: int = 4                    # from this length, an OCR number can be 'near' a page-text number
     ocr_number_near_digits: int = 2                        # near: the same length and at most this many digits different
-    ocr_processes: int = 2                                 # PaddleOCR processes; each uses 2.2 to 3.3 GB of memory
     coverage_max_regions: int = 12                         # more missing areas than this on a page are merged into strips
     coverage_reread_parallel: int = 4                      # areas of one page that are read again at the same time
     ocr_min_word_length: int = 3
@@ -169,6 +169,7 @@ def price(model: str, kind: str, today: dt.date | None = None) -> float:
 ENV_ACCOUNT, ENV_TOKEN = "CF_ACCOUNT_ID", "CF_API_TOKEN"
 ENV_ACCOUNT_FILE, ENV_TOKEN_FILE = "CF_ACCOUNT_FILE", "CF_TOKEN_FILE"
 ENV_FILE = ".env"
+ENV_MISTRAL_KEY = "MISTRAL_API_KEY"                    # the Mistral OCR key, in the environment or in .env
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 

@@ -198,13 +198,80 @@ class Coverage(unittest.TestCase):
     def test_no_hard_coded_model_names_outside_config(self):
         """Model names and endpoints may appear as string values only in config.py."""
         import re
-        value = re.compile(r"""["'](@cf/|PP-OCRv5_|PP-LCNet_|https://api\.cloudflare\.com)""")
+        value = re.compile(r"""["'](@cf/|mistral-ocr-|https://api\.cloudflare\.com|https://api\.mistral\.ai)""")
         src = os.path.join(os.path.dirname(__file__), "..", "src", "extraction_pipeline")
         for root, _, files in os.walk(src):
             for f in files:
                 if f.endswith(".py") and f != "config.py":
                     with open(os.path.join(root, f)) as fh:
                         self.assertIsNone(value.search(fh.read()), f"model name or endpoint hard-coded in {f}")
+
+
+class MistralOcr(unittest.TestCase):
+    REPLY = {"pages": [{"markdown": "", "dimensions": {"dpi": 200, "width": 1000, "height": 2000}, "blocks": [
+        {"type": "title", "content": "# GENERAL **CONDITIONS**", "top_left_x": 100, "top_left_y": 50, "bottom_right_x": 900, "bottom_right_y": 90},
+        {"type": "table", "content": "| Item | Rate |\n| --- | --- |\n| Cement | 4,500.00 |", "top_left_x": 100, "top_left_y": 200,
+         "bottom_right_x": 900, "bottom_right_y": 400},
+        {"type": "text", "content": "See ![img-0.jpeg](img-0.jpeg) <a@b.in></a@b.in>", "top_left_x": 0, "top_left_y": 500,
+         "bottom_right_x": 500, "bottom_right_y": 520}]}]}
+
+    def test_reply_becomes_lines_with_the_block_box_on_the_page_image(self):
+        from extraction_pipeline.readers import ocr_reader
+        got = [(l.text, l.score, l.box) for l in ocr_reader.lines(self.REPLY, (1500, 3000))]     # the page image is 1.5 times larger
+        self.assertEqual(got, [("GENERAL CONDITIONS", None, (150, 75, 1350, 135)),
+                               ("Item Rate", None, (150, 300, 1350, 600)), ("Cement 4,500.00", None, (150, 300, 1350, 600)),
+                               ("See <a@b.in>", None, (0, 750, 750, 780))])
+
+    def test_a_reply_without_blocks_gives_its_text_with_the_whole_page(self):
+        from extraction_pipeline.readers import ocr_reader
+        reply = {"pages": [{"markdown": "Page No: 1431", "dimensions": {"width": 100, "height": 200}}]}
+        self.assertEqual([(l.text, l.box) for l in ocr_reader.lines(reply, (100, 200))], [("Page No: 1431", (0, 0, 100, 200))])
+
+    def test_lines_without_confidence_are_all_checked(self):
+        lines = [OcrLine("total 58650 payable", None, (0, 0, 100, 20))]
+        self.assertEqual([w for w, _ in coverage.compare_with_page_text(lines, "nothing", S).missing], ["58650", "total", "payable"])
+        self.assertEqual(coverage.checked_words(lines, S), 3)
+
+    def test_missing_key_means_coverage_does_not_run(self):
+        from unittest import mock
+        from extraction_pipeline.readers import ocr_reader
+        with mock.patch.dict(os.environ, {"MISTRAL_API_KEY": ""}), mock.patch.object(ocr_reader, "load_env_file"):
+            with self.assertRaises(coverage.CoverageUnavailable):
+                ocr_reader.api_key()
+
+    def test_the_sdk_is_called_with_the_settings(self):
+        import tempfile
+        from unittest import mock
+        from extraction_pipeline.readers import ocr_reader
+        sdk = mock.Mock()
+        sdk.ocr.process.return_value.model_dump.return_value = {"pages": []}
+        with tempfile.NamedTemporaryFile(suffix=".png") as png:
+            self.assertEqual(ocr_reader.read(png.name, S, sdk), {"pages": []})
+        kw = sdk.ocr.process.call_args.kwargs
+        self.assertEqual((kw["model"], kw["confidence_scores_granularity"], kw["include_image_base64"], kw["document"]["type"]),
+                         (S.ocr_model, S.ocr_confidence, False, "image_url"))
+        self.assertTrue(kw["document"]["image_url"].startswith("data:image/png;base64,"))
+
+    def test_the_client_retries_and_times_out_as_set(self):
+        from unittest import mock
+        from extraction_pipeline.readers import ocr_reader
+        with mock.patch.dict(os.environ, {"MISTRAL_API_KEY": "key"}), mock.patch.object(ocr_reader, "Mistral") as sdk:
+            ocr_reader.client(S)
+        kw = sdk.call_args.kwargs
+        retry = kw["retry_config"]
+        self.assertEqual((kw["api_key"], kw["timeout_ms"], retry.retry_connection_errors, retry.status_codes_override,
+                          retry.backoff.initial_interval, retry.backoff.max_elapsed_time),
+                         ("key", S.ocr_timeout_s * 1000, True, list(S.ocr_retry_codes), S.ocr_retry_first_s * 1000,
+                          S.ocr_retry_for_s * 1000))
+
+    def test_a_block_confidence_becomes_the_line_score(self):
+        from extraction_pipeline.readers import ocr_reader
+        reply = {"pages": [{"dimensions": {"width": 100, "height": 100}, "blocks": [
+            {"content": "Rate 4,500.00", "top_left_x": 0, "top_left_y": 0, "bottom_right_x": 50, "bottom_right_y": 10,
+             "confidence_scores": {"average_content_confidence_score": 0.42, "minimum_content_confidence_score": 0.1}}]}]}
+        line = ocr_reader.lines(reply, (100, 100))[0]
+        self.assertEqual(line.score, 0.42)
+        self.assertEqual(coverage.compare_with_page_text([line], "nothing", S).missing, [])     # under the limits: not compared
 
 
 class Config(unittest.TestCase):
@@ -337,7 +404,7 @@ class PipelineFailures(unittest.TestCase):
         with mock.patch.object(pipeline.render, "image_size", return_value=(1000, 1000)), \
                 mock.patch.object(pipeline.render, "crop_png", return_value="crop.png"), \
                 mock.patch.object(pipeline.page_reader, "read", return_value=reread):
-            pipeline._coverage(ctx, 1, 300, "page.png", 0, lines, r)
+            pipeline._coverage(ctx, 1, 300, "page.png", lines, r)
         c = r.coverage
         self.assertEqual((c["words_checked"], c["missing_before_reread"], c["recovered"], c["still_missing"]),
                          (4, ["562"], ["562"], []))      # "of" is under ocr_min_word_length
@@ -352,26 +419,8 @@ class PipelineFailures(unittest.TestCase):
         lines = concurrent.futures.Future()
         lines.set_exception(MemoryError("out of memory"))
         r = PageResult(1, "read", blocks=[{"type": "text", "text": "kept"}])
-        pipeline._coverage(pipeline.Context("doc.pdf", "out", "work", S, None), 1, 300, "page.png", 0, lines, r)
+        pipeline._coverage(pipeline.Context("doc.pdf", "out", "work", S, None), 1, 300, "page.png", lines, r)
         self.assertEqual(([f.kind for f in r.findings], r.blocks[0]["text"]), (["coverage_check_failed"], "kept"))
-
-    def test_a_turned_page_is_made_upright_only_when_the_turn_is_confirmed(self):
-        from unittest import mock
-        from extraction_pipeline import pipeline
-        from extraction_pipeline.models import PageResult
-
-        def ocr(angles):
-            m = mock.Mock()
-            m.angle.side_effect = angles
-            return m
-        with mock.patch.object(pipeline.render, "rotate_png", side_effect=lambda png, angle, out: out):
-            r = PageResult(1, "read")
-            png, angle = pipeline._upright(pipeline.Context("doc.pdf", "out", "work", S, None, ocr([270, 0])), 1, "page.png", r)
-            self.assertEqual((angle, png.endswith("upright.png")), (270, True))
-            r = PageResult(1, "read")
-            png, angle = pipeline._upright(pipeline.Context("doc.pdf", "out", "work", S, None, ocr([270, 90])), 1, "page.png", r)
-            self.assertEqual((angle, png), (0, "page.png"))
-            self.assertIn("not confirmed", r.notes[-1])
 
     def test_value_reader_failure_keeps_the_page_text(self):
         import tempfile

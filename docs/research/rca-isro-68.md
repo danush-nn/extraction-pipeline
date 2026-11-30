@@ -100,4 +100,4 @@ Tests on 25 November 2026, after this analysis:
 2. The upright page 717 also got a time-out as one request that was not streamed. With a streamed reply, Qwen read it in 131 seconds: one table of 13 columns, and 340 of 363 verified numbers (the run: 235).
 3. A full sort of the 413 flags by cause shows that 14 are cases where Clairic was right and Qwen was wrong.
 
-The causes, the test results and the actions are in `docs/plan-accuracy-speed.md`.
+The causes and the test results led to the production design shown in the repository README.

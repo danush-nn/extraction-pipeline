@@ -1,24 +1,17 @@
 """Coverage check: no lost text.
 
-PaddleOCR (PP-OCRv5) first finds the page angle, so that a turned page is made upright before any reader
-sees it. It then lists every text line on the upright page with its box. Each OCR word or number that is
-not in the page reader's text is "missing": the area around it goes back to the page reader, and if it is
-still not there, it is flagged. An OCR number that is one or two digits away from a number in the page
-text is "differing": one more reading of that value, with its place on the page. PaddleOCR is an optional dependency (pip install '.[ocr]'); without it
-this stage reports that it did not run, and the output says so.
+Mistral OCR (readers/ocr_reader.py) reads the same page image as the page reader and lists its text lines, each with
+the box of its block. Each OCR word or number that is not in the page reader's text is "missing": the area around it
+goes back to the page reader, and if it is still not there, it is flagged. An OCR number that is one or two digits
+away from a number in the page text is "differing": one more reading of that value, with its place on the page.
+Without a Mistral key this stage reports that it did not run, and the output says so.
 """
 from __future__ import annotations
 
 import collections
-import concurrent.futures
 import difflib
-import logging
-import multiprocessing
-import os
 import re
-import threading
 import unicodedata
-import warnings
 from dataclasses import dataclass
 
 from .config import Settings
@@ -35,10 +28,15 @@ class CoverageUnavailable(RuntimeError):
     pass
 
 
+def below(line: OcrLine, threshold: float) -> bool:
+    """True when the OCR gave the line a confidence under the threshold. A line without a confidence is kept."""
+    return line.score is not None and line.score < threshold
+
+
 @dataclass
 class OcrLine:
     text: str
-    score: float
+    score: float | None                 # the OCR's confidence for the line; None when the OCR gives none
     box: tuple[int, int, int, int]      # x0, y0, x1, y1 in pixels of the image that was read
 
 
@@ -93,7 +91,7 @@ def compare_with_page_text(lines: list[OcrLine], page_text: str, s: Settings) ->
     # numbers, pass 1: exact occurrences use up the page text's occurrences
     left = []
     for line in lines:
-        if line.score < s.ocr_number_min_confidence:
+        if below(line, s.ocr_number_min_confidence):
             continue
         for run in digit_runs(line.text):
             if len(run) < s.ocr_number_min_digits:
@@ -115,7 +113,7 @@ def compare_with_page_text(lines: list[OcrLine], page_text: str, s: Settings) ->
             missing.append((run, line))
 
     for line in lines:
-        if line.score < s.ocr_min_confidence:
+        if below(line, s.ocr_min_confidence):
             continue
         ws = [w for w in words(line.text) if len(w) >= s.ocr_min_word_length and not any(ch.isdigit() for ch in w)]
         letter_missing, always = [], []
@@ -137,9 +135,9 @@ def checked_words(lines: list[OcrLine], s: Settings) -> int:
     """How many OCR words and numbers the comparison looks at."""
     n = 0
     for line in lines:
-        if line.score >= s.ocr_number_min_confidence:
+        if not below(line, s.ocr_number_min_confidence):
             n += sum(1 for run in digit_runs(line.text) if len(run) >= s.ocr_number_min_digits)
-        if line.score >= s.ocr_min_confidence:
+        if not below(line, s.ocr_min_confidence):
             n += sum(1 for w in words(line.text) if len(w) >= s.ocr_min_word_length and not any(ch.isdigit() for ch in w))
     return n
 
@@ -169,86 +167,3 @@ def regions(missing: list[tuple[str, OcrLine]], margin: int, size: tuple[int, in
                             max(g[0][2] for g in group), max(g[0][3] for g in group)], [w for g in group for w in g[1]]))
         boxes = merged
     return [((b[0], b[1], b[2] - b[0], b[3] - b[1]), ws) for b, ws in boxes]
-
-
-class PaddleLines:
-    """PP-OCRv5 page-angle model, text detection and recognition, loaded once and reused for every page."""
-
-    def __init__(self, settings: Settings):
-        os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
-        warnings.filterwarnings("ignore", message="No ccache found")
-        try:
-            from paddleocr import DocImgOrientationClassification, PaddleOCR  # noqa: optional dependency
-            logging.getLogger("paddlex").setLevel(logging.WARNING)
-        except ImportError as e:
-            raise CoverageUnavailable("paddleocr is not installed: pip install '.[ocr]' (see docs/setup.md)") from e
-        self.orientation = DocImgOrientationClassification(model_name=settings.ocr_page_orientation_model,
-                                                           device=settings.ocr_device, enable_mkldnn=False)
-        self.ocr = PaddleOCR(use_doc_orientation_classify=False, use_doc_unwarping=False,
-                             use_textline_orientation=settings.ocr_line_orientation, device=settings.ocr_device,
-                             enable_mkldnn=False,
-                             textline_orientation_model_name=settings.ocr_line_orientation_model,
-                             text_detection_model_name=settings.ocr_detection_model,
-                             text_recognition_model_name=settings.ocr_recognition_model,
-                             text_det_limit_side_len=settings.ocr_det_max_side,
-                             text_det_limit_type=settings.ocr_det_limit_type)
-
-    def angle(self, png_path: str) -> int:
-        """0, 90, 180 or 270: turn the image counter-clockwise by this angle to make the page upright."""
-        res = self.orientation.predict(png_path)[0]
-        j = res.json["res"] if hasattr(res, "json") else dict(res)
-        return int(j["label_names"][0])
-
-    def lines(self, png_path: str) -> list[OcrLine]:
-        """Text lines with boxes in the pixels of this image."""
-        res = self.ocr.predict(png_path)[0]
-        j = res.json["res"] if hasattr(res, "json") else dict(res)
-        return [OcrLine(str(text), float(score), tuple(int(v) for v in box))
-                for text, score, box in zip(j.get("rec_texts", []), j.get("rec_scores", []), j.get("rec_boxes", []))]
-
-
-# ---------------------------------------------------------------- OCR in several processes
-_worker: PaddleLines | None = None
-
-
-def _start_worker(settings: Settings) -> None:
-    global _worker
-    _worker = PaddleLines(settings)
-
-
-def _worker_lines(png_path: str) -> list[OcrLine]:
-    return _worker.lines(png_path)
-
-
-class OcrPool:
-    """PaddleOCR in ocr_processes processes, so that the OCR of several pages runs at the same time.
-    Each process loads the models one time."""
-
-    def __init__(self, settings: Settings):
-        try:
-            import paddleocr  # noqa: F401  optional dependency; checked here so that a missing package is reported at once
-        except ImportError as e:
-            raise CoverageUnavailable("paddleocr is not installed: pip install '.[ocr]' (see docs/setup.md)") from e
-        os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
-        warnings.filterwarnings("ignore", message="No ccache found")
-        logging.getLogger("paddlex").setLevel(logging.WARNING)
-        # the page-angle model is small and takes 0.1 s: it runs here, so it never waits behind a page of OCR
-        self.orientation = paddleocr.DocImgOrientationClassification(model_name=settings.ocr_page_orientation_model,
-                                                                     device=settings.ocr_device, enable_mkldnn=False)
-        self.orientation_lock = threading.Lock()
-        self.pool = concurrent.futures.ProcessPoolExecutor(max_workers=settings.ocr_processes,
-                                                           mp_context=multiprocessing.get_context("spawn"),
-                                                           initializer=_start_worker, initargs=(settings,))
-
-    def angle(self, png_path: str) -> int:
-        """0, 90, 180 or 270: turn the image counter-clockwise by this angle to make the page upright."""
-        with self.orientation_lock:
-            res = self.orientation.predict(png_path)[0]
-        j = res.json["res"] if hasattr(res, "json") else dict(res)
-        return int(j["label_names"][0])
-
-    def submit_lines(self, png_path: str) -> concurrent.futures.Future:
-        return self.pool.submit(_worker_lines, png_path)
-
-    def close(self) -> None:
-        self.pool.shutdown(wait=False, cancel_futures=True)

@@ -1,6 +1,11 @@
 # Architecture
 
-![Pipeline flow](figures/pipeline-flow.svg)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="figures/target-map-dark.svg">
+  <img alt="The extraction pipeline to build, from the request to the delivered page" src="figures/target-map-light.svg">
+</picture>
+
+The figure is the pipeline to build. The rest of this page is the code as it is today.
 
 ## Modules
 
@@ -12,7 +17,8 @@ All code is in `src/extraction_pipeline/`. Each stage is one module, and the sta
 | `cloudflare.py` | – | Workers AI through the official SDKs: the OpenAI Python SDK on Cloudflare's OpenAI-compatible endpoint for the page reader, the Cloudflare Python SDK (`client.post` on the model-run path) for Clairic. The SDKs time out and retry 408, 429 and 5xx with backoff; a daily-quota refusal stops the run. |
 | `render.py` | 1 | Page count, page size, 300 dpi grayscale PNG (pdftoppm), crops, ink share for blank pages |
 | `readers/page_reader.py` | 2 | Qwen prompt, reply parsing (a reply that only lacks its closing brackets is closed), cut-off detection |
-| `coverage.py` | 3 | PaddleOCR PP-OCRv5 lines with boxes, OCR words not in the page text, crop regions to read again |
+| `readers/ocr_reader.py` | 3 | Mistral OCR: reads the page image; each line of its reply with the box of its block |
+| `coverage.py` | 3 | OCR words and numbers not in the page text, crop regions to read again |
 | `questions.py` | 4 | One question for each number, date and amount, without the value: table row and column header, or the sentence with the value replaced by `___`, or for a lone number the text before it |
 | `readers/value_reader.py` | 5 | Groups questions into Clairic object fields and reads the answers |
 | `tokens.py` | 6 | Critical tokens (from the Ferrock extraction test kit) |
@@ -49,10 +55,10 @@ A **question** (`models.Question`) carries the instructions for Clairic and the 
 | `pages/NNNN.json` | Page status, printed page label, notes, blocks |
 | `pages/NNNN.md` | The same page as readable Markdown |
 | `pages/NNNN.values.json` | The page's values, findings and usage (also used to resume a run) |
-| `pages/NNNN.ocr.json` | PaddleOCR's lines (text, confidence, box), page angle, and the comparison with the page text: words checked, missing before the re-read, recovered, still missing |
+| `pages/NNNN.ocr.json` | Mistral OCR's lines (text, block box), and the comparison with the page text: words checked, missing before the re-read, recovered, still missing |
 | `values.jsonl` | Every value: page, location, page reader value, value reader answer, status, checks |
 | `flagged.jsonl` | Every value that is not accepted, and every finding (failed check, text not in the output, pages not in the PDF) |
-| `summary.json` | Counts by status, findings by kind, which stages ran, PaddleOCR totals (`coverage`), token use, cost estimate, failed pages |
+| `summary.json` | Counts by status, findings by kind, which stages ran, Mistral OCR totals (`coverage`), token use, cost estimate, failed pages |
 
 Value status: `accepted`, `different`, `no_answer`, `illegible` (the page reader wrote `[illegible]`), `check_failed`.
 
@@ -68,7 +74,8 @@ Value status: `accepted`, `different`, `no_answer`, `illegible` (the page reader
 | Reply cut off, or not valid JSON | The page is read in halves, then quarters (`page_split_max_depth`). |
 | Page larger than A3 | Read at a lower dpi so that its longer side is at most 4963 px; Clairic gets a copy of at most 3508 px or 4 MiB. |
 | Clairic fails on a page | The page text is kept; its values are `no_answer` (flagged) and a `value_check_failed` finding is written. |
-| PaddleOCR fails on a page | The page text is kept; a `coverage_check_failed` finding is written. |
+| Mistral OCR fails on a page after 4 tries | The page text is kept; a `coverage_check_failed` finding is written. |
+| No Mistral key | The coverage check does not run; the summary and the report say so. |
 | Any other error on one page | Only that page is `failed`; the run goes on. The traceback is in `pages/NNNN.error.txt`. |
 | Pages still failed at the end | `extract` reads them once more by itself, then reports. Run the same command again to retry. |
 | A check fails | The finding goes to `flagged.jsonl`. Values involved become `check_failed`. Nothing is changed. |

@@ -1,8 +1,8 @@
 """Runs the stages for each page and writes the results.
 
-  1 page image      render.py            blank pages logged, not dropped; a turned page is made upright (angle from PaddleOCR)
+  1 page image      render.py            blank pages logged, not dropped; the PDF's own page rotation is applied
   2 page reader     readers/page_reader  Qwen writes out the page (streamed); a page it cannot read whole is split between rows
-  3 coverage check  coverage.py          PaddleOCR reads the page at the same time; words and numbers that are not in the
+  3 coverage check  coverage.py          Mistral OCR reads the page at the same time; words and numbers that are not in the
                                          text: that area is read again, then flagged
   4 questions       questions.py         one question for each number, date and amount, without the value
   5 value reader    readers/value_reader Clairic answers each question from the image
@@ -28,7 +28,7 @@ from . import checks, compare, coverage, decide, output, pagecheck, questions, r
 from .cloudflare import WorkersAIError, QuotaExceeded, WorkersAI
 from .config import Settings
 from .models import Finding, PageResult, Usage, ValueResult
-from .readers import page_reader, value_reader
+from .readers import ocr_reader, page_reader, value_reader
 
 
 @dataclass
@@ -38,10 +38,10 @@ class Context:
     work_dir: str
     settings: Settings
     client: WorkersAI
-    ocr: coverage.OcrPool | None = None
+    ocr: ocr_reader.OcrReader | None = None
     values: bool = True
     stop: threading.Event = field(default_factory=threading.Event)
-    images: dict = field(default_factory=dict)      # page -> the upright page image, for crops after all pages are read
+    images: dict = field(default_factory=dict)      # page -> the page image, for crops after all pages are read
 
 
 def _usage_from(reply) -> Usage:
@@ -52,7 +52,7 @@ def _usage_from(reply) -> Usage:
 
 def _read_part(ctx: Context, page: int, png: str, crop: tuple[int, int, int, int], name: str, depth: int,
                r: PageResult) -> list | None:
-    """Read one part of the upright page image; if it cannot be read completely, split it in two and read
+    """Read one part of the page image; if it cannot be read completely, split it in two and read
     each (up to page_split_max_depth levels). Blocks carry the name of their part ("1", "1.2", ...)."""
     s = ctx.settings
     part_png = render.crop_png(png, crop, os.path.join(ctx.work_dir, f"p{page:05d}_part{name}.png"))
@@ -74,8 +74,7 @@ def _read_part(ctx: Context, page: int, png: str, crop: tuple[int, int, int, int
 
 def _split(ctx: Context, page: int, png: str, crop: tuple[int, int, int, int], name: str, depth: int,
            r: PageResult) -> list | None:
-    """Cut the part into a top and a bottom half with an overlap. The image is upright, so the cut is
-    between rows and never across the columns of a table."""
+    """Cut the part into a top and a bottom half with an overlap, and read each."""
     x, y, w, h = crop
     mid, ov = h // 2, int(h * ctx.settings.halves_overlap)
     blocks = []
@@ -103,46 +102,26 @@ def _read_page(ctx: Context, page: int, png: str, r: PageResult) -> list | None:
     return _split(ctx, page, png, (0, 0, W, H), "", 1, r)
 
 
-def _upright(ctx: Context, page: int, png: str, r: PageResult) -> tuple[str, int]:
-    """The page image turned upright, and the angle found. The turn is kept only when the angle model
-    then finds the turned image upright; if not, the page is read as it is."""
-    try:
-        angle = ctx.ocr.angle(png)
-        if not angle:
-            return png, 0
-        turned = render.rotate_png(png, angle, os.path.join(ctx.work_dir, f"p{page:05d}_upright.png"))
-        confirmed = ctx.ocr.angle(turned) == 0
-    except Exception as e:  # PaddleOCR raises many types; the page is then read as it is
-        r.notes.append(f"page angle not found ({type(e).__name__}); page read as it is")
-        return png, 0
-    if not confirmed:
-        r.notes.append(f"page angle {angle} found but not confirmed; page read as it is")
-        return png, 0
-    r.notes.append(f"page turned {angle} degrees: made upright before reading")
-    return turned, angle
-
-
 def _in_text(item: str, found_words: set[str], found_runs: set[str]) -> bool:
     return item in found_words or item in found_runs or (item.isdigit() and any(item in run for run in found_runs))
 
 
-def _coverage(ctx: Context, page: int, dpi: int, png: str, angle: int, lines_future, r: PageResult):
+def _coverage(ctx: Context, page: int, dpi: int, png: str, lines_future, r: PageResult):
     """Compare the OCR lines with the page text; read each missing area again. Returns (lines, comparison),
     or (None, None) when the OCR failed."""
     s = ctx.settings
     try:
         lines = lines_future.result()
-    except Exception as e:  # PaddleOCR raises many types; the page text is kept and the gap is reported
+    except Exception as e:  # the OCR request failed after its retries; the page text is kept and the gap is reported
         r.findings.append(Finding(page, "coverage_check_failed", f"{type(e).__name__}: {str(e)[:200]}"))
         r.coverage = {"error": f"{type(e).__name__}: {str(e)[:200]}"}
         return None, None
     cmp_ = coverage.compare_with_page_text(lines, pagecheck.text_of(r.blocks), s)
-    r.coverage = {"angle": angle, "detection_model": s.ocr_detection_model, "recognition_model": s.ocr_recognition_model,
-                  "dpi": dpi, "min_confidence": s.ocr_min_confidence, "number_min_confidence": s.ocr_number_min_confidence,
+    r.coverage = {"model": s.ocr_model, "dpi": dpi,
                   "words_checked": coverage.checked_words(lines, s), "missing_before_reread": [w for w, _ in cmp_.missing],
                   "recovered": [], "still_missing": [],
                   "differing": [{"ocr": o, "page_text": p, "line": l.text, "box": list(l.box)} for o, p, l in cmp_.differing],
-                  "lines": [{"text": l.text, "score": round(l.score, 3), "box": list(l.box)} for l in lines]}
+                  "lines": [{"text": l.text, "box": list(l.box)} for l in lines]}
     regions = coverage.regions(cmp_.missing, s.ocr_box_margin_px, render.image_size(png), s.coverage_max_regions)
 
     def reread(k_region):
@@ -173,7 +152,7 @@ def _coverage(ctx: Context, page: int, dpi: int, png: str, angle: int, lines_fut
             if still:
                 r.findings.append(Finding(page, "text_not_in_output",
                                           f"OCR word(s) not in the page text after a second read: {', '.join(still[:10])}",
-                                          f"area x={crop[0]} y={crop[1]} w={crop[2]} h={crop[3]} on the upright page at {dpi} dpi"))
+                                          f"area x={crop[0]} y={crop[1]} w={crop[2]} h={crop[3]} on the page image at {dpi} dpi"))
     return lines, cmp_
 
 
@@ -244,11 +223,7 @@ def process_page(ctx: Context, page: int) -> PageResult:
             r.notes.append(f"large page: read at {dpi} dpi")
         png = render.render_png(ctx.pdf, page, dpi, os.path.join(ctx.work_dir, f"p{page:05d}"))
         t["render"] = time.time() - t0
-        angle, lines, cmp_ = 0, None, None
-        if ctx.ocr:
-            t1 = time.time()
-            png, angle = _upright(ctx, page, png, r)
-            t["angle"] = time.time() - t1
+        lines, cmp_ = None, None
         ctx.images[page] = png
         lines_future = ctx.ocr.submit_lines(png) if ctx.ocr else None     # the OCR reads while the page reader writes
         t1 = time.time()
@@ -260,7 +235,7 @@ def process_page(ctx: Context, page: int) -> PageResult:
         r.blocks = blocks
         if lines_future is not None:
             t1 = time.time()
-            lines, cmp_ = _coverage(ctx, page, dpi, png, angle, lines_future, r)
+            lines, cmp_ = _coverage(ctx, page, dpi, png, lines_future, r)
             t["coverage"] = time.time() - t1
         if ctx.values:
             t1 = time.time()
@@ -345,7 +320,7 @@ def run(pdf: str, out_dir: str, pages: list[int] | None, settings: Settings, cli
         started = time.time()
         if use_coverage:
             try:
-                ocr = coverage.OcrPool(settings)
+                ocr = ocr_reader.OcrReader(settings)
                 stages["coverage"] = "run"
             except coverage.CoverageUnavailable as e:
                 stages["coverage"] = f"not run: {e}"

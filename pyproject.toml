@@ -5,17 +5,15 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "extraction-pipeline"
 version = "0.1.0"
-description = "Accurate extraction from scanned documents: Qwen writes out each page, PaddleOCR checks for lost text, Clairic re-reads every value, code compares and checks."
+description = "Accurate extraction from scanned documents: Qwen writes out each page, Mistral OCR checks for lost text, Clairic re-reads every value, code compares and checks."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [          # plus Poppler (pdftoppm, pdfinfo) on the system
   "openai>=3.59,<4",     # page reader: Workers AI OpenAI-compatible endpoint
   "cloudflare>=5.10,<6", # value reader: Workers AI model-run endpoint via client.post
-  "pillow>=10",          # turn, cut and scale page images
+  "pillow>=10",          # cut and scale page images
+  "mistralai>=3.9,<4",   # OCR reader: Mistral OCR through the official SDK
 ]
-
-[project.optional-dependencies]
-ocr = ["paddlepaddle==3.3.1", "paddleocr==3.7.0"]
 
 [project.scripts]
 extraction-pipeline = "extraction_pipeline.cli:main"

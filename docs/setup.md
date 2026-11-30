@@ -7,7 +7,8 @@
 | 1 | Cloudflare account | Everything below | now | – |
 | 2 | **Workers Paid plan** | Removes the free daily limit of 10,000 Neurons. Containers need it too. | now: the free plan covers about 10 pages a day | $5 a month minimum. It still includes 10,000 free Neurons a day; above that, $0.011 for each 1,000 Neurons. |
 | 3 | **Workers AI** API token (template "Workers AI") | Qwen and Clairic | now | about $0.01 a page (see below) |
-| 4 | Cloudflare Containers | Runs the pipeline image (Python, Poppler, PaddleOCR) on Cloudflare | later, to run without this Mac | see below |
+| 3a | **Mistral API key** (`MISTRAL_API_KEY`) | Mistral OCR: the coverage check and the place of each value for the decision step | now | $4 for 1,000 pages |
+| 4 | Cloudflare Containers | Runs the pipeline image (Python, Poppler) on Cloudflare | later, to run without this Mac | see below |
 | 5 | Cloudflare R2 | Stores input PDFs and results | later, with Containers | Free each month: 10 GB-month of storage, 1 million Class A and 10 million Class B operations. Then $0.015 for each GB-month. No charge for egress. |
 | 6 | A small Cloudflare Worker | Receives a PDF and starts a job in the container | later, with Containers | 10 million requests a month included in Workers Paid |
 | 7 | `wrangler` login or a deploy token | Deploys the Worker and the container | later | – |
@@ -28,14 +29,14 @@ Workers AI bills in Neurons: $0.011 for each 1,000 Neurons above 10,000 a day (W
 | 1,000 | about $8 | $5 | about $13 |
 | 10,000 | about $107 | $5 | about $112 |
 
-Containers and R2 are not in these totals; R2 stays inside its free tier for these volumes, and container CPU time for PaddleOCR is not measured yet.
+Containers, R2 and Mistral OCR are not in these totals; R2 stays inside its free tier for these volumes. Mistral OCR lists $4 for 1,000 pages ($2 in batch), from `research/ocr-options.md`.
 
 ### Cloudflare Containers (Cloudflare documentation, limits and pricing pages updated 12 and 13 November 2026)
 
 - Instance types: up to `standard-4` (4 vCPU, 12 GiB memory, 20 GB disk). The documentation says that the limits are defaults and can be increased. GPUs are not mentioned.
 - Price on Workers Paid: $0.000020 for each vCPU-second, $0.0000025 for each GiB-second, $0.00000007 for each GB-second of disk. Included each month: 375 vCPU-minutes, 25 GiB-hours of memory, 200 GB-hours of disk.
 - Containers are not available on the free plan.
-- PaddleOCR memory, measured on a MacBook (M3 Pro, 18 GB): the small PP-OCRv5 models that the pipeline uses peak at 2.2 to 3.3 GB and take 10 to 22 seconds a page. The large server models peaked at 10.3 GB and took about 100 seconds a page, so they are not used. A `standard-2` container (6 GiB) or larger is enough.
+- Mistral OCR needs `MISTRAL_API_KEY` in `.env`. Without it the coverage check does not run, and the report says so.
 
 ### Checked against Cloudflare's documentation (25 November 2026)
 
@@ -60,12 +61,11 @@ Requirements: Python 3.11 or later, Poppler (`pdftoppm`, `pdfinfo`).
 brew install poppler python@3.11
 python3.11 -m venv .venv && source .venv/bin/activate
 pip install -e .              # core: the openai and cloudflare SDKs
-pip install -e '.[ocr]'       # adds PaddleOCR for the coverage check: about 1 GB installed; about 30 MB of models download on first use
 ```
 
 Credentials: copy `.env.example` to `.env` and fill it in (`chmod 600 .env`). The command reads `.env` by itself from the current folder or the repository root; real environment variables win. `.env` is ignored by git. Never commit it.
 
-Check that everything is ready (credentials, Poppler, both Cloudflare models, PaddleOCR):
+Check that everything is ready (credentials, Poppler, the Cloudflare models, Mistral OCR):
 
 ```sh
 extraction-pipeline check
@@ -81,7 +81,7 @@ extraction-pipeline run FILE.pdf --out runs/FILE --resume  # read the pages that
 extraction-pipeline score runs/FILE --truth VERIFIED_PAGES_DIR
 ```
 
-Options: `--no-coverage` skips PaddleOCR, `--no-values` skips Clairic, `--workers N` sets the number of pages read in parallel (default 6).
+Options: `--no-coverage` skips Mistral OCR, `--no-values` skips Clairic, `--workers N` sets the number of pages read in parallel (default 6).
 
 Every model name, prompt, endpoint, limit and threshold is in `src/extraction_pipeline/config.py` (`Settings` and `PRICES`). No other module holds such a value: each receives the `Settings` object. A unit test fails if a model name or endpoint appears as a value anywhere else.
 

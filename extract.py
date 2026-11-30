@@ -17,7 +17,7 @@ VENV_PYTHON = os.path.join(VENV, "bin", "python")
 
 sys.path.insert(0, os.path.join(ROOT, "src"))
 
-if __name__ == "__main__":      # the OCR worker processes import this file; only the first start runs the command
+if __name__ == "__main__":
     if os.path.realpath(sys.prefix) != os.path.realpath(VENV):
         if not os.path.exists(VENV_PYTHON):
             sys.exit("The .venv folder is missing: do the set-up in docs/usage.md, step 1.")

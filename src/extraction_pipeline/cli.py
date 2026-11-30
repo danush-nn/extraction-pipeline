@@ -69,7 +69,7 @@ def report(summary: dict, out: str, score_total: dict | None = None) -> str:
     lines += [f"Output    {out}",
               "          flagged.jsonl   what a person must check",
               "          pages/NNNN.md   the text of each page",
-              "          pages/NNNN.ocr.json  what PaddleOCR read, and what it found missing",
+              "          pages/NNNN.ocr.json  what Mistral OCR read, and what it found missing",
               "          summary.json    all counts" + ("; score.json  accuracy details" if score_total else "")]
     if p["failed"]:
         lines.append("Not done  some pages failed: run the same command again to read them")
@@ -91,14 +91,14 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", required=True)
     r.add_argument("--pages", help="for example 1-5,9 (default: every page)")
     r.add_argument("--workers", type=int)
-    r.add_argument("--no-coverage", action="store_true", help="skip the PaddleOCR coverage check")
+    r.add_argument("--no-coverage", action="store_true", help="skip the Mistral OCR coverage check")
     r.add_argument("--no-values", action="store_true", help="skip the Clairic value check")
     r.add_argument("--resume", action="store_true", help="keep pages already read in OUT; read the rest")
     s = sub.add_parser("score", help="score a run against verified page transcriptions")
     s.add_argument("out")
     s.add_argument("--truth", required=True)
-    c = sub.add_parser("check", help="check that credentials, Cloudflare models, Poppler and PaddleOCR are ready")
-    c.add_argument("--no-ocr", action="store_true", help="skip loading PaddleOCR")
+    c = sub.add_parser("check", help="check that credentials, Cloudflare models, Poppler and Mistral OCR are ready")
+    c.add_argument("--no-ocr", action="store_true", help="skip the Mistral OCR call")
     a = ap.parse_args(argv)
 
     if a.cmd == "check":

@@ -42,8 +42,8 @@ class ValueResult:
     checks: list[str] = field(default_factory=list)
     confidence: float | None = None
     value: str = ""         # the final value: the page reader's, or the reading that the decision step chose
-    ocr: str | None = None  # the digits PaddleOCR read at this place, when it found the value
-    box: list | None = None  # where PaddleOCR found the value: x0, y0, x1, y1 on the upright page image
+    ocr: str | None = None  # the digits Mistral OCR read at this place, when it found the value
+    box: list | None = None  # the box of the Mistral block that holds the value: x0, y0, x1, y1 on the page image
     decision: dict | None = None   # how a difference was settled: method, probability, candidates
 
     def __post_init__(self) -> None:
@@ -96,5 +96,5 @@ class PageResult:
     usage: Usage = field(default_factory=Usage)
     notes: list[str] = field(default_factory=list)
     label: int | None = None            # printed page number, if found
-    coverage: dict = field(default_factory=dict)   # PaddleOCR lines and the comparison with the page text
+    coverage: dict = field(default_factory=dict)   # Mistral OCR lines and the comparison with the page text
     timings: dict = field(default_factory=dict)    # seconds for each stage of this page

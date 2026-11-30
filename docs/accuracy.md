@@ -26,7 +26,7 @@ A value that fails any of these is flagged with the reason. It is never changed 
 | A page is skipped | Every page is counted. A blank page is logged as `blank`, not dropped. | `render.py`, `pipeline.py` |
 | Pages are not in the PDF | Printed page labels must run in order. A jump is reported as `pages_not_in_pdf`. The earlier test kit found 42 such pages in the 910-page ISRO file. | `pagecheck.py` |
 | The page reader's reply is cut off | The page is read again in two overlapping halves. | `pipeline.py` |
-| The page reader leaves out text | PaddleOCR lists every word. A word that is not in the page text sends its area back to the page reader. If the word is still missing, it is flagged as `text_not_in_output`. | `coverage.py` |
+| The page reader leaves out text | Mistral OCR reads the page too and lists every word and number. A word that is not in the page text sends its area back to the page reader. If the word is still missing, it is flagged as `text_not_in_output`. | `coverage.py` |
 | A value cannot be read | The page reader writes `[illegible]`, and the value is flagged as `illegible`. | `questions.py` |
 
 ## How it is proved

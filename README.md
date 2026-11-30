@@ -15,14 +15,14 @@ This is the pipeline to build. Under each step, in green, is what it hands on; b
 4. **Verification and reconciliation.** Each value is tied to its place on the page and checked: table shape, totals, figures and words, dates, PAN and TAN. Three readings that agree are accepted; a difference is cut out and read again, then **Clef** decides; anything else is flagged.
 5. **Persistence and audit.** Each page goes to the backend in `page.schema.json` format with an evidence file, one page at a time. The run finishes only when every page is delivered, or failed with a reason.
 
-A value is accepted only when independent readers agree and the checks pass. Nothing is guessed: everything else is flagged for a person. The code does not do all of this yet: see Status. [`docs/pipeline.html`](docs/pipeline.html) describes the pipeline as it runs today.
+A value is accepted only when independent readers agree and the checks pass. Nothing is guessed: everything else is flagged for a person. The code does not do all of this yet: see Status. [`docs/architecture.md`](docs/architecture.md) describes the code as it is today.
 
 ## Status
 
 | Part | State |
 |---|---|
-| Page images, Qwen page reader, questions, Clairic, compare; amount and word, PAN and TAN, and date checks; page-number check; cut-off reply check | built; 40 tests, including offline tests of both Cloudflare SDK clients |
-| Coverage check (PaddleOCR) | built and tested on 11 pages: 3 flags, one a real Qwen error |
+| Page images, Qwen page reader, questions, Clairic, compare; amount and word, PAN and TAN, and date checks; page-number check; cut-off reply check | built; 77 tests, including offline tests of the Cloudflare and Mistral SDK clients |
+| Coverage check and decision step (Mistral OCR) | built; on 4 test pages: 358 words checked, 1 recovered, 0 missing; 3 differences decided; 0 wrong accepted values |
 | Zoom on a difference, third vote, totals, repeated values | not built; differences are flagged |
 | End-to-end check (pages 191 and 405) | 63 values: 54 accepted, all right; 9 flagged; 0 wrong accepted; 125 s, $0.021 |
 | Full test on 20 pages | ready to run (Workers Paid is active) |
@@ -33,9 +33,9 @@ A value is accepted only when independent readers agree and the checks pass. Not
 ```sh
 brew install poppler python@3.11
 python3.11 -m venv .venv && source .venv/bin/activate
-pip install -e .                        # add '.[ocr]' for the PaddleOCR coverage check
-cp .env.example .env                    # fill in CF_ACCOUNT_ID and CF_API_TOKEN, never commit it
-extraction-pipeline check               # prints READY when credentials, models, Poppler and PaddleOCR work
+pip install -e .
+cp .env.example .env                    # fill in CF_ACCOUNT_ID, CF_API_TOKEN and MISTRAL_API_KEY, never commit it
+extraction-pipeline check               # prints READY when credentials, models, Poppler and Mistral OCR work
 python3 extract.py FILE.pdf             # one command: every page, report at the end, results in runs/<file name>/
 ```
 
@@ -56,8 +56,9 @@ src/extraction_pipeline/
   render.py          pages to images, blank pages
   readers/
     page_reader.py   Qwen: whole page to JSON blocks
+    ocr_reader.py    Mistral OCR (official SDK): the page read again, with block boxes and confidence
     value_reader.py  Clairic: answers to the questions
-  coverage.py        PaddleOCR: text that Qwen left out
+  coverage.py        text that Qwen left out
   questions.py       one question for each number, date and amount
   tokens.py          critical tokens
   compare.py         accepted / different / no answer
